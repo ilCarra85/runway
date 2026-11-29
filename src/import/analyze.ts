@@ -290,6 +290,8 @@ export function analyze(rows: BankRow[], state: AppState, holder: string, period
       if (!sameAccount(m)) continue;
       const full = fullAmount(m);
       const diff = Math.abs(full - amount) / Math.max(full, amount);
+      // letto da un documento (bolletta, busta): l'importo è esatto, in banca arriva identico
+      if (m.docFileId && Math.abs(full - amount) > 0.005) continue;
       if (diff > 0.25 || (diff > 0.02 && m.categoryId !== it.categoryId)) continue;
       const d = Math.abs(daysBetween(m.date, row.date));
       if (d <= 10 && d < bd) { bd = d; best = m; }

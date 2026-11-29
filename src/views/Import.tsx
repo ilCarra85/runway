@@ -377,7 +377,7 @@ export function Import({ onDone }: { onDone: () => void }) {
                 <div key={it.row.bankId} className="imp-row">
                   <span className="imp-date">{formatDate(it.row.date)}</span>
                   <span className="imp-text">{it.name}<small>{it.status === 'importato' ? 'Già importato in precedenza'
-                    : it.fixMatch ? `Da ricorrenza: ${money(it.match!.amount)} del ${formatDate(it.match!.date)} → corretto con i dati della banca` : 'Già inserito a mano'}</small></span>
+                    : it.fixMatch ? `Da ricorrenza: «${it.match!.description}» ${money(it.match!.amount)} del ${formatDate(it.match!.date)} → ${it.match!.docFileId ? 'data' : 'importo e data'} dalla banca` : `Già inserito: «${it.match!.description}» ${money(it.match!.amount)} del ${formatDate(it.match!.date)}`}</small></span>
                   <strong className={it.kind === 'entrata' ? 'pos' : ''}>{it.kind === 'entrata' ? '+' : '−'}{money(it.amount)}</strong>
                 </div>
               ))}
