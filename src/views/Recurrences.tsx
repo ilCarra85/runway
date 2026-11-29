@@ -13,6 +13,9 @@ import { formatDate, relativeDays, todayISO } from '../lib/dates';
 import { amountToInput, money, money0, parseAmount, uid } from '../lib/format';
 import { alive, myShare } from '../lib/stats';
 
+/** Valore del selettore «Fornitura» per leggere tutte le forniture della cartella. */
+const ALL_SUPPLIES = '*';
+
 export function Recurrences() {
   const { state, upsert } = useStore();
   const [edit, setEdit] = useState<Recurrence | 'new' | null>(null);
@@ -83,7 +86,8 @@ function RecurrenceForm({ initial, onClose }: { initial?: Recurrence; onClose: (
   const [folder, setFolder] = useState<{ id: string; name: string } | null>(
     initial?.driveFolderId ? { id: initial.driveFolderId, name: initial.driveFolderName ?? 'Cartella' } : null);
   const [docTemplate, setDocTemplate] = useState(initial?.docTemplate ?? '');
-  const [docSupply, setDocSupply] = useState(initial?.docSupply ?? '');
+  // '' = fornitura predefinita della categoria; ALL = tutte le forniture della cartella (salvata come assente)
+  const [docSupply, setDocSupply] = useState(initial ? initial.docSupply ?? (initial.driveFolderId ? ALL_SUPPLIES : '') : '');
   const [skipped, setSkipped] = useState<string[]>(initial?.skipped ?? []);
 
   // Occorrenze saltate (da Home) o il cui movimento è stato eliminato: si possono ripristinare
@@ -196,7 +200,7 @@ function RecurrenceForm({ initial, onClose }: { initial?: Recurrence; onClose: (
       until: endMode === 'data' ? until : undefined, active: isActive, toVerify: initial?.toVerify && !isActive ? true : false, confirm: confirmFirst || undefined,
       skipped, driveFolderId: folder?.id, driveFolderName: folder?.name,
       docTemplate: folder ? docTemplate || undefined : undefined,
-      docSupply: folder ? (docSupply || defaultSupply(docTemplate, categoryId)) || undefined : undefined,
+      docSupply: folder && docSupply !== ALL_SUPPLIES ? (docSupply || defaultSupply(docTemplate, categoryId)) || undefined : undefined,
       docIgnored: initial?.docIgnored,
       refundable: kind === 'uscita' && refundable ? true : undefined,
       refundAmount: kind === 'uscita' && refundable ? refundAmount : undefined,
@@ -308,7 +312,7 @@ function RecurrenceForm({ initial, onClose }: { initial?: Recurrence; onClose: (
           </Field>
           <Field label="Fornitura" hint="La cartella può contenere più forniture: questa ricorrenza legge solo questa">
             <select value={docSupply || defaultSupply(docTemplate, categoryId)} onChange={(e) => setDocSupply(e.target.value)}>
-              <option value="">Tutte le forniture della cartella</option>
+              <option value={ALL_SUPPLIES}>Tutte le forniture della cartella</option>
               {supplyOptions(docTemplate).map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
             </select>
           </Field>
