@@ -2,7 +2,7 @@
 
 import type { AppState, Movement, Recurrence, Rule, Split } from '../types';
 import type { Item, Plan, RecProposal } from './analyze';
-import { merchantKey, nearestOccurrence } from './analyze';
+import { docParts, merchantKey, nearestOccurrence } from './analyze';
 import { timeIn } from './unicredit';
 import { isOccurrence, occurrencesBetween, recRefund } from '../lib/recurrence';
 import { alive } from '../lib/stats';
@@ -204,7 +204,13 @@ export function buildCommit(plan: Plan, d: Decisions, state: AppState): CommitRe
     if (it.status !== 'presente' || !it.match || d.skip.has(it.row.bankId)) continue;
     const m: Movement = { ...it.match, accountId: it.row.accountId ?? it.match.accountId, importId: it.row.bankId, notes: it.match.notes || it.row.text || it.row.purpose };
     if (!m.time) m.time = it.row.time ?? timeIn(it.row.text);
-    if (it.fixMatch) { m.amount = it.amount; m.date = it.row.date; }
+    if (it.fixMatch) {
+      // movimento letto da un documento (busta, bolletta): l'importo resta quello del documento, si corregge solo la data;
+      // le voci registrate a parte dalla stessa busta (730, premio) seguono la data
+      if (!m.docFileId) m.amount = it.amount;
+      else for (const x of docParts(state.movements, it.match)) movements.set(x.id, { ...x, date: it.row.date });
+      m.date = it.row.date;
+    }
     movements.set(m.id, m);
     updated++;
   }

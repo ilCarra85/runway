@@ -255,6 +255,8 @@ export function analyze(rows: BankRow[], state: AppState, holder: string, period
   const dupOfOther = (id: string) => !!fmt(id) && take(other(fmt(id)), tail(id));
 
   const live = alive(state.movements);
+  // busta paga con rimborso 730 o premio registrati a parte: in banca arriva un solo accredito con il totale
+  const fullAmount = (m: Movement) => m.amount + docParts(live, m).reduce((s, x) => s + x.amount, 0);
   const imported = new Set(state.movements.filter((m) => m.importId).map((m) => m.importId!));
   const used = new Set<string>();
   const banks = new Set(state.accounts.filter((a) => a.kind === 'banca' && !a.deleted).map((a) => a.id));
@@ -276,7 +278,7 @@ export function analyze(rows: BankRow[], state: AppState, holder: string, period
     for (const m of live) {
       if (m.importId || used.has(m.id) || m.kind !== kind || m.planned) continue;
       if (!sameAccount(m)) continue;
-      if (Math.abs(m.amount - amount) > 0.005) continue;
+      if (Math.abs(fullAmount(m) - amount) > 0.005) continue;
       const d = Math.min(Math.abs(daysBetween(m.date, row.date)), Math.abs(daysBetween(m.date, row.bookDate)));
       if (d <= 4 && d < bd) { bd = d; best = m; }
     }
@@ -286,7 +288,8 @@ export function analyze(rows: BankRow[], state: AppState, holder: string, period
     for (const m of live) {
       if (m.importId || used.has(m.id) || m.kind !== kind || !m.recurrenceId) continue;
       if (!sameAccount(m)) continue;
-      const diff = Math.abs(m.amount - amount) / Math.max(m.amount, amount);
+      const full = fullAmount(m);
+      const diff = Math.abs(full - amount) / Math.max(full, amount);
       if (diff > 0.25 || (diff > 0.02 && m.categoryId !== it.categoryId)) continue;
       const d = Math.abs(daysBetween(m.date, row.date));
       if (d <= 10 && d < bd) { bd = d; best = m; }
@@ -351,4 +354,14 @@ export function analyze(rows: BankRow[], state: AppState, holder: string, period
     if (recs.filter((x) => x.name === r.name).length > 1) r.name = `${r.name} – ${cats.get(r.categoryId)?.name ?? ''}`;
   }
   return { items, recs, from: period.from, to: period.to };
+}
+
+/**
+ * Voci registrate a parte dalla stessa busta paga (rimborso 730, premio di risultato: nota "Da <file>", stessa data):
+ * con il movimento della busta formano un unico accredito in banca.
+ */
+export function docParts(movements: Movement[], m: Movement): Movement[] {
+  if (!m.docName) return [];
+  const note = `Da ${m.docName}`;
+  return movements.filter((x) => !x.deleted && x.id !== m.id && !x.recurrenceId && x.kind === m.kind && x.date === m.date && x.notes === note);
 }
