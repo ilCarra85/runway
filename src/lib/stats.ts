@@ -348,5 +348,7 @@ export function accountBalance(state: AppState, accountId: string): number {
 }
 
 export function pendingRefunds(state: AppState): Movement[] {
-  return state.movements.filter((m) => !m.deleted && m.kind === 'uscita' && m.refund === 'pending');
+  // solo le spese già avvenute: quelle con data futura (es. bolletta non ancora scaduta) o previste non contano
+  const t = todayISO();
+  return state.movements.filter((m) => !m.deleted && !m.planned && m.kind === 'uscita' && m.refund === 'pending' && m.date <= t);
 }

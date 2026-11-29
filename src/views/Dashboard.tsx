@@ -3,7 +3,7 @@ import { ArrowDownLeft, ArrowUpRight, Briefcase, FolderSync, Loader2, CalendarCl
 import type { Movement } from '../types';
 import { useStore } from '../data/store';
 import { Badge } from '../components/Icon';
-import { AmountInput, Segmented } from '../components/ui';
+import { AmountInput, Segmented, Sheet } from '../components/ui';
 import { MonthlyChart } from '../components/MonthlyChart';
 import { useDocInbox } from '../docs/inbox';
 import { DocReview } from './DocReview';
@@ -51,6 +51,7 @@ export function Dashboard({ onAdd, goTo }: { onAdd: (d: MovementDraft) => void; 
   const [allToConfirm, setAllToConfirm] = useState(false);
   const refunds = pendingRefunds(state);
   const refundTotal = refunds.reduce((s, m) => s + refundOf(m), 0);
+  const [refundsOpen, setRefundsOpen] = useState(false);
   const buoni = state.accounts.find((a) => a.kind === 'buoni' && !a.deleted);
   const [checkVouchers, setCheckVouchers] = useState(false);
   const welfare = state.accounts.find((a) => a.kind === 'welfare' && !a.deleted);
@@ -163,11 +164,31 @@ export function Dashboard({ onAdd, goTo }: { onAdd: (d: MovementDraft) => void; 
         </section>
       )}
       {docsOpen && <DocReview onClose={() => setDocsOpen(false)} />}
+      {refundsOpen && (
+        <Sheet title="Rimborsi in attesa" onClose={() => setRefundsOpen(false)}>
+          <p className="muted small">Uscite rimborsabili non ancora collegate a un'entrata (busta paga): {money(refundTotal)}.</p>
+          <div className="list">
+            {[...refunds].sort((a, b) => a.date.localeCompare(b.date)).map((m) => {
+              const c = ctx.cats.get(m.categoryId);
+              return (
+                <button key={m.id} className="row" onClick={() => { setRefundsOpen(false); onAdd(m); }}>
+                  <Badge icon={c?.icon ?? 'CircleHelp'} color={c?.color ?? '#64748b'} />
+                  <span className="row-main">
+                    <span className="row-title">{m.description || c?.name}</span>
+                    <span className="row-sub">{formatDate(m.date)}{c ? ` · ${c.name}` : ''} · spesa {money(m.amount)}</span>
+                  </span>
+                  <span className="row-amount"><strong>{money(refundOf(m))}</strong></span>
+                </button>
+              );
+            })}
+          </div>
+        </Sheet>
+      )}
 
       {(due.length > 0 || refunds.length > 0 || buoni || welfare || toVerify > 0) && (
         <section className="info-grid">
           {refunds.length > 0 && (
-            <button className="card mini" onClick={() => goTo('movimenti')}>
+            <button className="card mini" onClick={() => setRefundsOpen(true)}>
               <Briefcase size={20} />
               <span><small>Rimborsi in attesa</small><strong>{money(refundTotal)}</strong><small>{refunds.length} spese</small></span>
             </button>
