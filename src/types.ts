@@ -79,6 +79,8 @@ export interface Movement extends Base {
   refundIncomeId?: string;
   /** Entrata che contiene rimborsi di uscite rimborsabili (es. busta paga con rimborso spese). */
   refundIn?: boolean;
+  /** Rimborso spese indicato in busta paga: si confronta con le uscite collegate (differenza). */
+  refundExpected?: number;
   /** Periodo di competenza (es. bolletta bimestrale): l'importo viene spalmato sui giorni. */
   compFrom?: string;
   compTo?: string;

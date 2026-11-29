@@ -92,6 +92,8 @@ export function DocInboxProvider({ children }: { children: ReactNode }) {
     const out: Movement[] = [m];
     const now = Date.now();
     if (m.kind === 'entrata' && c?.refundIn !== undefined) m.refundIn = c.refundIn || undefined;
+    // rimborso spese letto dalla busta: resta sul movimento per vedere la differenza con le uscite collegate
+    if (m.kind === 'entrata') m.refundExpected = m.refundIn && p.parsed?.refundExpenses ? p.parsed.refundExpenses : undefined;
     if (c?.r730 && c.r730 > 0 && c.r730 < m.amount) {
       // lo stipendio resta senza il 730 (così la media è quella vera); il 730 è un'entrata a sé
       m.amount = Math.round((m.amount - c.r730) * 100) / 100;

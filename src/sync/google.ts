@@ -22,7 +22,7 @@ export const TABS: Record<Collection, string> = {
 
 const COLUMNS: Record<Collection, string[]> = {
   movements: ['id', 'date', 'kind', 'amount', 'categoryId', 'accountId', 'description', 'splitMode', 'splitValue', 'refund',
-    'refundIncomeId', 'compFrom', 'compTo', 'planned', 'recurrenceId', 'occurrence', 'notes', 'demo', 'createdAt', 'updatedAt', 'deleted', 'refundAmount', 'importId', 'docFileId', 'docName', 'mealVouchers', 'refundIn', 'toConfirm', 'extraordinary', 'time', 'importKey'],
+    'refundIncomeId', 'compFrom', 'compTo', 'planned', 'recurrenceId', 'occurrence', 'notes', 'demo', 'createdAt', 'updatedAt', 'deleted', 'refundAmount', 'importId', 'docFileId', 'docName', 'mealVouchers', 'refundIn', 'refundExpected', 'toConfirm', 'extraordinary', 'time', 'importKey'],
   categories: ['id', 'name', 'icon', 'color', 'kind', 'group', 'splitMode', 'splitValue', 'order', 'excluded', 'updatedAt', 'deleted', 'noForecast'],
   accounts: ['id', 'name', 'icon', 'kind', 'order', 'updatedAt', 'deleted', 'checkDate', 'checkBalance', 'voucherValue', 'bankRef', 'checkAt'],
   recurrences: ['id', 'name', 'kind', 'amount', 'categoryId', 'accountId', 'splitMode', 'splitValue', 'every', 'unit', 'start', 'endMode',
@@ -31,7 +31,7 @@ const COLUMNS: Record<Collection, string[]> = {
   imports: ['id', 'name', 'from', 'to', 'rows', 'at', 'undone', 'updatedAt', 'deleted']
 };
 
-const NUM = new Set(['amount', 'refundAmount', 'splitValue', 'order', 'every', 'count', 'createdAt', 'updatedAt', 'mealVouchers', 'checkBalance', 'voucherValue', 'rows', 'at']);
+const NUM = new Set(['amount', 'refundAmount', 'splitValue', 'order', 'every', 'count', 'createdAt', 'updatedAt', 'mealVouchers', 'refundExpected', 'checkBalance', 'voucherValue', 'rows', 'at']);
 const BOOL = new Set(['noForecast', 'planned', 'demo', 'deleted', 'excluded', 'active', 'toVerify', 'confirm', 'refundable', 'amountAuto', 'refundIn', 'docDate', 'toConfirm', 'undone', 'extraordinary']);
 const JSONF = new Set(['skipped', 'docIgnored']);
 

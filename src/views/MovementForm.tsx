@@ -80,12 +80,18 @@ export function MovementForm({ initial, onClose }: { initial?: MovementDraft; on
     const inc = incomeOf.get(m.refundIncomeId);
     return inc ? `ora con «${inc.description}» del ${formatDate(inc.date)}` : undefined;
   };
+  // uscita già collegata a un'altra entrata esistente: non si propone tra quelle da aggiungere
+  const linkedElsewhere = (m: Movement) => m.refund === 'reimbursed' && !!m.refundIncomeId && m.refundIncomeId !== initial?.id && incomeOf.has(m.refundIncomeId);
   const [preview, setPreview] = useState(false);
   const [linked, setLinked] = useState<Set<string>>(
     () => new Set(state.movements.filter((m) => !m.deleted && m.refundIncomeId && m.refundIncomeId === initial?.id).map((m) => m.id))
   );
   // entrata: «Contiene rimborso» (dalla ricorrenza o dal movimento) e uscite che rimborsa
   const [linkRefunds, setLinkRefunds] = useState(!!initial?.refundIn || linked.size > 0);
+  // rimborso spese indicato in busta (letto dal documento o inserito a mano): mostra la differenza con le uscite collegate
+  const [refundExp, setRefundExp] = useState(amountToInput(initial?.refundExpected));
+  const refundExpValue = parseAmount(refundExp);
+  const refundTarget = refundExp.trim() && Number.isFinite(refundExpValue) && refundExpValue > 0 ? refundExpValue : undefined;
   const linkedTotal = refundsAvailable.filter((m) => linked.has(m.id)).reduce((s, m) => s + refundOf(m), 0);
   // uscita: entrata che la rimborsa, scelta tra quelle con «Contiene rimborso» (vuoto = ancora da rimborsare)
   const [incomeId, setIncomeId] = useState(initial?.refundIncomeId && incomeOf.has(initial.refundIncomeId) ? initial.refundIncomeId : '');
@@ -138,6 +144,7 @@ export function MovementForm({ initial, onClose }: { initial?: MovementDraft; on
       refundAmount: kind === 'uscita' && refund !== 'none' ? refundAmount : undefined,
       refundIncomeId: kind === 'uscita' && refund !== 'none' && incomeId ? incomeId : undefined,
       refundIn: kind === 'entrata' && linkRefunds ? true : undefined,
+      refundExpected: kind === 'entrata' && linkRefunds ? refundTarget : undefined,
       compFrom: comp ? compFrom + '-01' : undefined,
       compTo: comp ? endOfMonth(compTo + '-01') : undefined,
       planned, extraordinary: extraordinary || undefined, recurrenceId: initial?.recurrenceId, occurrence: initial?.occurrence,
@@ -335,11 +342,16 @@ export function MovementForm({ initial, onClose }: { initial?: MovementDraft; on
         </div>
       )}
       {kind === 'entrata' && linkRefunds && (
+        <>
+        <Field label="Rimborso spese in busta" hint="Vuoto se non lo sai: senza importo non si vede la differenza">
+          <AmountInput value={refundExp} onChange={setRefundExp} placeholder="—" />
+        </Field>
         <Field label="Uscite rimborsate">
-          <RefundLinks selected={[...linked]} categories={state.categories} near={date} noteOf={refundNote}
-            candidates={refundsAvailable.filter((m) => m.date <= date || linked.has(m.id))}
+          <RefundLinks selected={[...linked]} categories={state.categories} near={date} noteOf={refundNote} target={refundTarget}
+            candidates={refundsAvailable.filter((m) => linked.has(m.id) || (m.date <= date && !linkedElsewhere(m)))}
             onChange={(ids) => setLinked(new Set(ids))} />
         </Field>
+        </>
       )}
 
       {editing && initial?.docFileId && (
