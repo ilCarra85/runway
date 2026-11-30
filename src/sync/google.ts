@@ -162,8 +162,8 @@ async function ensureTabs(id: string) {
 
 // ---------- Serializzazione ----------
 
-function toRow(col: Collection, e: any): (string | number | boolean)[] {
-  return COLUMNS[col].map((k) => {
+function toRow(cols: string[], e: any): (string | number | boolean)[] {
+  return cols.map((k) => {
     let v: any = k === 'splitMode' ? e.split?.mode : k === 'splitValue' ? e.split?.value : e[k];
     if (v === undefined || v === null) return '';
     if (JSONF.has(k)) return JSON.stringify(v);
@@ -177,7 +177,9 @@ function fromRow(col: Collection, header: string[], row: any[]): Entity | null {
   header.forEach((k, i) => {
     const v = row[i];
     if (v === '' || v === undefined || v === null) return;
-    if (NUM.has(k)) o[k] = Number(v);
+    // colonna di una versione più nuova dell'app: il valore si conserva così com'è
+    if (!COLUMNS[col].includes(k)) o[k] = v;
+    else if (NUM.has(k)) o[k] = Number(v);
     else if (BOOL.has(k)) o[k] = v === true || v === 'TRUE' || v === 'true' || v === 1;
     else if (JSONF.has(k)) { try { o[k] = JSON.parse(v); } catch { o[k] = []; } }
     else o[k] = String(v);
@@ -196,19 +198,23 @@ function fromRow(col: Collection, header: string[], row: any[]): Entity | null {
 type Data = Pick<AppState, Collection>;
 const COLS = Object.keys(TABS) as Collection[];
 
-async function pull(id: string): Promise<Data> {
+async function pull(id: string): Promise<{ data: Data; headers: Record<Collection, string[]> }> {
   const ranges = COLS.map((c) => `ranges=${encodeURIComponent(TABS[c] + '!A1:ZZ')}`).join('&');
   const res = await api<{ valueRanges: { values?: any[][] }[] }>(`${SHEETS}/${id}/values:batchGet?${ranges}&valueRenderOption=UNFORMATTED_VALUE`);
-  const out: any = {};
+  const data: any = {}, headers: any = {};
   COLS.forEach((c, i) => {
     const values = res.valueRanges[i]?.values ?? [];
     const [header = [], ...rows] = values;
-    out[c] = rows.map((r) => fromRow(c, header as string[], r)).filter(Boolean);
+    headers[c] = (header as any[]).map(String);
+    data[c] = rows.map((r) => fromRow(c, headers[c], r)).filter(Boolean);
   });
-  return out;
+  return { data, headers };
 }
 
-async function push(id: string, data: Data) {
+/** Colonne da scrivere: quelle note più quelle già sul foglio aggiunte da una versione più nuova dell'app. */
+const columnsFor = (c: Collection, header: string[]) => [...COLUMNS[c], ...header.filter((k) => k && !COLUMNS[c].includes(k) && k !== 'split')];
+
+async function push(id: string, data: Data, cols: Record<Collection, string[]>) {
   await api(`${SHEETS}/${id}/values:batchClear`, {
     method: 'POST',
     body: JSON.stringify({ ranges: COLS.map((c) => `${TABS[c]}!A1:ZZ`) })
@@ -219,18 +225,24 @@ async function push(id: string, data: Data) {
       valueInputOption: 'RAW',
       data: COLS.map((c) => ({
         range: `${TABS[c]}!A1`,
-        values: [COLUMNS[c], ...(data[c] as any[]).map((e) => toRow(c, e))]
+        values: [cols[c], ...(data[c] as any[]).map((e) => toRow(cols[c], e))]
       }))
     })
   });
 }
 
-function mergeList<T extends { id: string; updatedAt: number }>(a: T[], b: T[]): T[] {
+function mergeList<T extends { id: string; updatedAt: number }>(a: T[], b: T[], extra: string[] = []): T[] {
   const m = new Map<string, T>();
   for (const x of a) m.set(x.id, x);
   for (const y of b) {
     const x = m.get(y.id);
     if (!x || (y.updatedAt ?? 0) > (x.updatedAt ?? 0)) m.set(y.id, y);
+    else if (extra.length) {
+      // vince la copia locale: i campi che questa versione non conosce restano quelli del foglio
+      const keep: any = {};
+      for (const k of extra) if ((x as any)[k] === undefined && (y as any)[k] !== undefined) keep[k] = (y as any)[k];
+      if (Object.keys(keep).length) m.set(y.id, { ...x, ...keep });
+    }
   }
   return [...m.values()];
 }
@@ -239,10 +251,13 @@ function mergeList<T extends { id: string; updatedAt: number }>(a: T[], b: T[]):
 export async function syncAll(local: AppState): Promise<{ data: Data; spreadsheetId: string }> {
   const id = await findOrCreateSpreadsheet(local.settings.spreadsheetId);
   await ensureTabs(id);
-  const remote = await pull(id);
-  const data: any = {};
-  for (const c of COLS) data[c] = mergeList(local[c] as any[], remote[c] as any[]);
-  await push(id, data);
+  const { data: remote, headers } = await pull(id);
+  const data: any = {}, cols: any = {};
+  for (const c of COLS) {
+    cols[c] = columnsFor(c, headers[c]);
+    data[c] = mergeList(local[c] as any[], remote[c] as any[], cols[c].slice(COLUMNS[c].length));
+  }
+  await push(id, data, cols);
   return { data, spreadsheetId: id };
 }
 
