@@ -354,6 +354,10 @@ button.row:hover { background: var(--surface-2); }
 .whatif > span { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-weight: 600; font-size: 14px; }
 .whatif-result { margin: 8px 0 0; font-size: 14px; }
 .whatif-result .link { margin-left: 6px; }
+.sheet-sub { margin: 16px 0 6px; font-size: 15px; display: flex; justify-content: space-between; }
+.row-title .tag { margin-left: 8px; vertical-align: 1px; }
+.fc-link { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.fc-link .row-main { flex: 1; }
 
 /* ---------- Grafico ---------- */
 .chart { position: relative; }

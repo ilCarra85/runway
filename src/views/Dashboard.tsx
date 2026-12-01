@@ -1,21 +1,21 @@
 import { useMemo, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Briefcase, FolderSync, Loader2, CalendarClock, Clock, ListChecks, Gift, PiggyBank, SkipForward, Sparkle, Target, TriangleAlert, Wallet } from 'lucide-react';
-import type { Movement } from '../types';
+import { ArrowDownLeft, ArrowUpRight, Briefcase, FolderSync, Loader2, CalendarClock, ChevronRight, ListChecks, Gift, PiggyBank, SkipForward, Sparkle, Target, TriangleAlert, Wallet } from 'lucide-react';
 import { useStore } from '../data/store';
 import { Badge } from '../components/Icon';
-import { AmountInput, Segmented, Sheet } from '../components/ui';
+import { Segmented, Sheet } from '../components/ui';
 import { MonthlyChart } from '../components/MonthlyChart';
+import { monthlyForecast } from '../lib/forecast';
 import { useDocInbox } from '../docs/inbox';
 import { DocReview } from './DocReview';
 import { VoucherCheck, voucherCheckDue } from './VoucherCheck';
 import { voucherBalance } from '../lib/vouchers';
 import {
-  NORM_DAYS, NORM_LABEL, PERIODS, alive, buildFlows, dueOccurrences, elapsedDays, firstMovementDate, forecast, makeCtx,
+  NORM_DAYS, NORM_LABEL, PERIODS, alive, buildFlows, dueOccurrences, elapsedDays, firstMovementDate, makeCtx,
   monthlySeries, myShare, pendingRefunds, accountBalance, refundOf, periodRange, summarize, type NormUnit, type PeriodKey
 } from '../lib/stats';
 import { formatDate, relativeDays, todayISO } from '../lib/dates';
 import { recRefund } from '../lib/recurrence';
-import { money, money0, parseAmount } from '../lib/format';
+import { money, money0 } from '../lib/format';
 import type { MovementDraft } from './MovementForm';
 
 export function Dashboard({ onAdd, goTo }: { onAdd: (d: MovementDraft) => void; goTo: (tab: string) => void }) {
@@ -25,7 +25,6 @@ export function Dashboard({ onAdd, goTo }: { onAdd: (d: MovementDraft) => void; 
   const [custom, setCustom] = useState({ from: todayISO().slice(0, 4) + '-01-01', to: todayISO() });
   const [unit, setUnit] = useState<NormUnit>(() => (localStorage.getItem('runway.unit') as NormUnit) || 'mese');
   const [byGroup, setByGroup] = useState(false);
-  const [whatIf, setWhatIf] = useState('');
   const inbox = useDocInbox();
   const [docsOpen, setDocsOpen] = useState(false);
 
@@ -39,9 +38,9 @@ export function Dashboard({ onAdd, goTo }: { onAdd: (d: MovementDraft) => void; 
   const sum = useMemo(() => summarize(buildFlows(state, range.from, range.to, {}, ctx)), [state, range.from, range.to, ctx]);
   const norm = (v: number) => (days > 0 ? (v / days) * NORM_DAYS[unit] : 0);
   const series = useMemo(() => monthlySeries(state, 12), [state]);
-  const extra = parseAmount(whatIf);
-  const fc = useMemo(() => forecast(state, 12), [state]);
-  const fcWhatIf = Number.isFinite(extra) && extra > 0 ? fc.saving - extra : null;
+  const fcMonths = useMemo(() => monthlyForecast(state, 12), [state]);
+  const fcSaving = fcMonths.reduce((s, m) => s + m.saving, 0);
+  const fcNegative = fcMonths.filter((m) => m.saving < 0).length;
   const due = useMemo(() => dueOccurrences(state), [state]);
   // movimenti importati lasciati in sospeso (quelli delle ricorrenze sono già tra le scadenze)
   const toConfirm = useMemo(() => alive(state.movements).filter((m) => m.toConfirm && !m.recurrenceId)
@@ -324,28 +323,14 @@ export function Dashboard({ onAdd, goTo }: { onAdd: (d: MovementDraft) => void; 
       </section>
 
       <section className="card">
-        <h3 className="card-title"><Target size={18} /> Proiezione prossimi 12 mesi</h3>
-        <div className="fc-grid">
-          <div><small>Entrate previste</small><strong className="pos">{money0(fc.income)}</strong></div>
-          <div><small>Spese ricorrenti</small><strong>{money0(fc.expenseRecurring)}</strong></div>
-          <div><small>Altre spese (media 6 mesi)</small><strong>{money0(fc.expenseVariable)}</strong><small>≈ {money0(fc.variablePerMonth)} al mese</small></div>
-          <div><small>Spese previste/ipotetiche</small><strong>{money0(fc.expensePlanned)}</strong></div>
-        </div>
-        <div className={`fc-total ${fc.saving < 0 ? 'neg' : ''}`}>
-          <span>Risparmio previsto</span><strong>{money0(fc.saving)}</strong>
-        </div>
-        <div className="whatif">
-          <span><Clock size={16} /> E se spendessi…</span>
-          <AmountInput value={whatIf} onChange={setWhatIf} placeholder="es. 2.000" />
-        </div>
-        {fcWhatIf !== null && (
-          <p className="whatif-result">
-            Il risparmio previsto passerebbe a <strong className={fcWhatIf < 0 ? 'neg' : 'pos'}>{money0(fcWhatIf)}</strong>
-            {fc.saving > 0 && <> ({Math.round((extra / fc.saving) * 100)}% del risparmio annuo)</>}.
-            <button className="link" onClick={() => onAdd({ kind: 'uscita', amount: extra, planned: true, date: todayISO(), description: 'Spesa ipotetica' } as Partial<Movement>)}>Salvala come spesa prevista</button>
-          </p>
-        )}
-        <p className="muted small">Calcolo: ricorrenze attive per le loro categorie, media reale degli ultimi 6 mesi per tutte le altre, più le spese previste.</p>
+        <button className="fc-link" onClick={() => goTo('previsioni')}>
+          <Target size={20} />
+          <span className="row-main">
+            <span className="row-title">Previsioni</span>
+            <span className="row-sub">Prossimi 12 mesi: risparmio previsto <strong className={fcSaving < 0 ? 'neg' : 'pos'}>{money0(fcSaving)}</strong>{fcNegative > 0 ? ` · ${fcNegative === 1 ? '1 mese' : `${fcNegative} mesi`} in negativo` : ''}</span>
+          </span>
+          <ChevronRight size={18} className="muted" />
+        </button>
       </section>
       {checkVouchers && buoni && <VoucherCheck account={buoni} previous={buoniFromFile ? buoniBalance : undefined} onClose={() => setCheckVouchers(false)} />}
       {checkWelfare && welfare && <VoucherCheck account={welfare} onClose={() => setCheckWelfare(false)} />}

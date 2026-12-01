@@ -4,7 +4,7 @@ import { monthLabel, monthShort } from '../lib/dates';
 import { money, money0 } from '../lib/format';
 
 /** Barre affiancate Entrate / Uscite per mese, con tooltip al passaggio o al tocco. */
-export function MonthlyChart({ data }: { data: MonthPoint[] }) {
+export function MonthlyChart({ data, label = 'Entrate e uscite degli ultimi 12 mesi' }: { data: MonthPoint[]; label?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(600);
   const [hover, setHover] = useState<number | null>(null);
@@ -40,7 +40,7 @@ export function MonthlyChart({ data }: { data: MonthPoint[] }) {
         <span><i style={{ background: 'var(--series-out)' }} /> Uscite</span>
       </div>
       <div className="chart-plot">
-        <svg width={w} height={h} role="img" aria-label="Entrate e uscite degli ultimi 12 mesi">
+        <svg width={w} height={h} role="img" aria-label={label}>
           {ticks.map((t) => (
             <g key={t}>
               <line x1={padL} x2={w} y1={y(t)} y2={y(t)} className={t === 0 ? 'axis' : 'grid'} />

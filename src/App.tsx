@@ -9,12 +9,13 @@ import { Accounts, Categories, Groups } from './views/Categories';
 import { Settings } from './views/Settings';
 import { Merchants } from './views/Merchants';
 import { Import } from './views/Import';
+import { Forecast } from './views/Forecast';
 import { DialogHost } from './components/Dialog';
 
-type Tab = 'home' | 'movimenti' | 'ricorrenze' | 'altro';
+type Tab = 'home' | 'movimenti' | 'ricorrenze' | 'altro' | 'previsioni';
 type Sub = null | 'categorie' | 'gruppi' | 'conti' | 'enti' | 'impostazioni' | 'importa';
 
-const TITLES: Record<Tab, string> = { home: 'Runway', movimenti: 'Movimenti', ricorrenze: 'Ricorrenze', altro: 'Altro' };
+const TITLES: Record<Tab, string> = { home: 'Runway', movimenti: 'Movimenti', ricorrenze: 'Ricorrenze', altro: 'Altro', previsioni: 'Previsioni' };
 const SUB_TITLES: Record<Exclude<Sub, null>, string> = { categorie: 'Categorie', gruppi: 'Gruppi di categorie', conti: 'Conti e portafogli', enti: 'Enti e descrizioni', impostazioni: 'Impostazioni', importa: 'Importa estratto conto' };
 
 export default function App() {
@@ -37,6 +38,7 @@ export default function App() {
       <header className="topbar">
         {tab === 'altro' && sub
           ? <button className="icon-btn" onClick={() => setSub(null)} aria-label="Indietro"><ChevronLeft /></button>
+          : tab === 'previsioni' ? <button className="icon-btn" onClick={() => go('home')} aria-label="Indietro"><ChevronLeft /></button>
           : tab === 'home' ? <img src="./icon.svg" alt="" className="logo" /> : <span className="topbar-spacer" />}
         <h1>{tab === 'altro' && sub ? SUB_TITLES[sub] : TITLES[tab]}</h1>
         <button className={`icon-btn sync-btn s-${sync.status}`} title={syncTitle} aria-label={syncTitle}
@@ -49,6 +51,7 @@ export default function App() {
         {tab === 'home' && <Dashboard onAdd={setForm} goTo={go} />}
         {tab === 'movimenti' && <Movements onEdit={(m) => setForm(m)} />}
         {tab === 'ricorrenze' && <Recurrences />}
+        {tab === 'previsioni' && <Forecast />}
         {tab === 'altro' && !sub && (
           <div className="page">
             <div className="card list">
@@ -77,7 +80,7 @@ export default function App() {
       </main>
 
       <nav className="bottombar">
-        <NavBtn on={tab === 'home'} onClick={() => go('home')} icon={<House size={22} />} label="Home" />
+        <NavBtn on={tab === 'home' || tab === 'previsioni'} onClick={() => go('home')} icon={<House size={22} />} label="Home" />
         <NavBtn on={tab === 'movimenti'} onClick={() => go('movimenti')} icon={<List size={22} />} label="Movimenti" />
         <button className="fab" onClick={() => setForm({ kind: 'uscita' })} aria-label="Aggiungi movimento"><Plus size={28} /></button>
         <NavBtn on={tab === 'ricorrenze'} onClick={() => go('ricorrenze')} icon={<Repeat size={22} />} label="Ricorrenze" />

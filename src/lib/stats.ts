@@ -188,62 +188,6 @@ export function monthlySeries(state: AppState, months = 12): MonthPoint[] {
   return out;
 }
 
-// ---------- Proiezione ----------
-
-export interface Forecast {
-  from: string;
-  to: string;
-  income: number;
-  expenseRecurring: number;
-  expensePlanned: number;
-  expenseVariable: number;
-  incomePlanned: number;
-  saving: number;
-  variablePerMonth: number;
-}
-
-/**
- * Proiezione sui prossimi `months` mesi:
- * - categorie coperte da una ricorrenza attiva → occorrenze future della ricorrenza;
- * - tutte le altre categorie → media reale degli ultimi 6 mesi (entrate e uscite), senza i movimenti straordinari;
- * - più i movimenti segnati come previsti/ipotetici.
- */
-export function forecast(state: AppState, months = 12, extra = 0): Forecast {
-  const ctx = makeCtx(state);
-  const t = todayISO();
-  const from = addDays(t, 1);
-  const to = addMonths(t, months);
-  const covered = new Set(alive(state.recurrences).filter((r) => r.active).map((r) => r.categoryId));
-  let income = 0, incomePlanned = 0, expenseRecurring = 0, expensePlanned = 0;
-  for (const f of buildFlows(state, from, to, { includePlanned: true, includeForecast: true }, ctx)) {
-    if (f.kind === 'entrata') {
-      income += f.mine;
-      if (f.source === 'previsto') incomePlanned += f.mine;
-    } else if (f.source === 'ricorrente') expenseRecurring += f.mine;
-    else expensePlanned += f.mine;
-  }
-  // Media storica (ultimi 6 mesi) delle categorie non coperte da ricorrenze
-  const vFrom = addDays(addMonths(t, -6), 1);
-  let varOut = 0, varIn = 0;
-  for (const m of state.movements) {
-    if (m.deleted || m.planned || m.extraordinary || covered.has(m.categoryId) || ctx.cats.get(m.categoryId)?.noForecast) continue;
-    const f = allocation(m, vFrom, t);
-    if (!f) continue;
-    const v = effectiveMine(m, ctx) * f;
-    if (m.kind === 'uscita') varOut += v; else varIn += v;
-  }
-  const vDays = Math.max(1, Math.min(daysBetween(vFrom, t) + 1, daysSinceFirstMovement(state, t)));
-  const days = daysBetween(from, to) + 1;
-  const expenseVariable = (varOut / vDays) * days;
-  income += (varIn / vDays) * days;
-  expensePlanned += extra;
-  return {
-    from, to, income, incomePlanned, expenseRecurring, expensePlanned, expenseVariable,
-    saving: income - expenseRecurring - expensePlanned - expenseVariable,
-    variablePerMonth: (varOut / vDays) * NORM_DAYS.mese
-  };
-}
-
 export function firstMovementDate(state: AppState): string | undefined {
   let first: string | undefined;
   for (const m of state.movements) {
@@ -252,10 +196,6 @@ export function firstMovementDate(state: AppState): string | undefined {
     if (!first || d < first) first = d;
   }
   return first;
-}
-
-function daysSinceFirstMovement(state: AppState, t: string): number {
-  return daysBetween(firstMovementDate(state) ?? t, t) + 1;
 }
 
 // ---------- Scadenze ricorrenze ----------
