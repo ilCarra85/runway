@@ -20,6 +20,8 @@ export function Movements({ onEdit }: { onEdit: (m: Movement) => void }) {
   const ctx = useMemo(() => makeCtx(state), [state]);
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
+    // il nome esatto di un conto mostra solo i movimenti di quel conto (es. "Laura")
+    const acc = s ? state.accounts.find((a) => !a.deleted && a.name.toLowerCase() === s) : undefined;
     // occorrenze future delle ricorrenze: nel mese mostrato, o nei prossimi 12 mesi per "Tutti i movimenti"
     const upcoming = month
       ? upcomingMovements(state, month, endOfMonth(month))
@@ -29,7 +31,7 @@ export function Movements({ onEdit }: { onEdit: (m: Movement) => void }) {
       .filter((m) => !month || (m.date >= month && m.date <= endOfMonth(month)))
       .filter((m) => kf === 'tutti' || (kf === 'previsti' ? m.planned : kf === 'rimborsi' ? m.refund !== 'none' : kf === 'confermare' ? !!m.toConfirm : kf === 'straordinari' ? !!m.extraordinary : m.kind === kf))
       .filter((m) => !cat || m.categoryId === cat)
-      .filter((m) => !s || m.description.toLowerCase().includes(s) || ctx.cats.get(m.categoryId)?.name.toLowerCase().includes(s) || m.notes?.toLowerCase().includes(s))
+      .filter((m) => acc ? m.accountId === acc.id : !s || m.description.toLowerCase().includes(s) || ctx.cats.get(m.categoryId)?.name.toLowerCase().includes(s) || m.notes?.toLowerCase().includes(s))
       .sort((a, b) => b.date.localeCompare(a.date) || (b.time ?? '').localeCompare(a.time ?? '') || b.createdAt - a.createdAt);
   }, [state, month, q, kf, cat, ctx]);
 
@@ -84,7 +86,7 @@ export function Movements({ onEdit }: { onEdit: (m: Movement) => void }) {
       <div className="filters">
         <div className="search">
           <Search size={18} />
-          <input placeholder="Cerca descrizione, categoria, note…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input placeholder="Cerca descrizione, categoria, note, conto…" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <div className="filter-row">
           <Segmented<KindFilter> value={kf} onChange={setKf} className="small scroll" options={[
