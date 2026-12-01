@@ -279,9 +279,11 @@ export function dueOccurrences(state: AppState, aheadDays = 14): DueItem[] {
 // ---------- Saldi conti speciali ----------
 
 export function accountBalance(state: AppState, accountId: string): number {
+  // saldo ad oggi: i movimenti con data futura (bollette registrate in anticipo) non sono ancora usciti
+  const t = todayISO();
   let b = 0;
   for (const m of state.movements) {
-    if (m.deleted || m.planned || m.accountId !== accountId) continue;
+    if (m.deleted || m.planned || m.accountId !== accountId || m.date > t) continue;
     b += m.kind === 'entrata' ? m.amount : -m.amount;
   }
   return b;
