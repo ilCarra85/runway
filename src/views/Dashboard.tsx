@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Briefcase, FolderSync, Loader2, CalendarClock, ChevronRight, ListChecks, Gift, PiggyBank, SkipForward, Sparkle, Target, TriangleAlert, Wallet } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Briefcase, FolderSync, Loader2, CalendarClock, ChevronRight, ListChecks, Gift, Landmark, PiggyBank, SkipForward, Sparkle, Target, TriangleAlert, Wallet } from 'lucide-react';
 import { useStore } from '../data/store';
 import { Badge } from '../components/Icon';
 import { Segmented, Sheet } from '../components/ui';
@@ -61,6 +61,7 @@ export function Dashboard({ onAdd, goTo }: { onAdd: (d: MovementDraft) => void; 
   // buoni pasto importati dall'estratto Edenred: si mostra solo il saldo (il controllo conterebbe due volte le spese)
   const buoniFromFile = !!buoni && state.movements.some((m) => !m.deleted && m.accountId === buoni.id && m.importId?.startsWith('ED:'));
   const buoniBalance = buoni ? accountBalance(state, buoni.id) : 0;
+  const banks = alive(state.accounts).filter((a) => a.kind === 'banca');
   const vouchersDue = !buoniFromFile && voucherCheckDue(buoni);
   const toVerify = alive(state.recurrences).filter((r) => r.toVerify).length;
   const recMap = new Map(state.recurrences.map((r) => [r.id, r]));
@@ -184,16 +185,16 @@ export function Dashboard({ onAdd, goTo }: { onAdd: (d: MovementDraft) => void; 
         </Sheet>
       )}
 
-      {(due.length > 0 || refunds.length > 0 || buoni || welfare || toVerify > 0) && (
+      {(banks.length > 0 || buoni || welfare || toVerify > 0) && (
         <section className="info-grid">
-          {refunds.length > 0 && (
-            <button className="card mini" onClick={() => setRefundsOpen(true)}>
-              <Briefcase size={20} />
-              <span><small>Rimborsi in attesa</small><strong>{money(refundTotal)}</strong><small>{refunds.length} spese</small></span>
-            </button>
-          )}
-          {/* buoni pasto e welfare affiancati */}
-          <div className="mini-pair">
+          {/* saldi: conti bancari, buoni pasto e welfare affiancati */}
+          <div className="balances">
+          {banks.map((a) => (
+            <div key={a.id} className="card mini">
+              <Landmark size={20} />
+              <span><small>{a.name}</small><strong>{money(accountBalance(state, a.id))}</strong><small>saldo ad oggi</small></span>
+            </div>
+          ))}
           {buoni && buoniFromFile && (
             <button className="card mini" onClick={() => setCheckVouchers(true)}>
               <Wallet size={20} />
@@ -262,6 +263,9 @@ export function Dashboard({ onAdd, goTo }: { onAdd: (d: MovementDraft) => void; 
         </section>
       )}
 
+      {(due.length > 0 || refunds.length > 0) && (
+      // scadenze ricorrenti con accanto, più stretti, i rimborsi in attesa
+      <div className={`due-row${due.length > 0 && refunds.length > 0 ? ' split' : ''}`}>
       {due.length > 0 && (
         <section className="card">
           <h3 className="card-title"><CalendarClock size={18} /> Scadenze ricorrenti</h3>
@@ -291,6 +295,14 @@ export function Dashboard({ onAdd, goTo }: { onAdd: (d: MovementDraft) => void; 
             </button>
           )}
         </section>
+      )}
+      {refunds.length > 0 && (
+        <button className="card mini refunds" onClick={() => setRefundsOpen(true)}>
+          <Briefcase size={20} />
+          <span><small>Rimborsi in attesa</small><strong>{money(refundTotal)}</strong><small>{refunds.length} spese</small></span>
+        </button>
+      )}
+      </div>
       )}
 
       <section className="card">
