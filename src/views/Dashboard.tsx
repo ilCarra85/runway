@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Briefcase, FolderSync, Loader2, CalendarClock, ChevronRight, ListChecks, Gift, Landmark, PiggyBank, SkipForward, Sparkle, Target, TriangleAlert, Wallet } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Briefcase, FolderSync, Loader2, CalendarClock, ChevronRight, ListChecks, Gift, PiggyBank, SkipForward, Sparkle, Target, TriangleAlert, Wallet } from 'lucide-react';
 import { useStore } from '../data/store';
-import { Badge } from '../components/Icon';
+import { Badge, Icon } from '../components/Icon';
 import { Segmented, Sheet } from '../components/ui';
 import { MonthlyChart } from '../components/MonthlyChart';
 import { monthlyForecast } from '../lib/forecast';
@@ -61,7 +61,11 @@ export function Dashboard({ onAdd, goTo }: { onAdd: (d: MovementDraft) => void; 
   // buoni pasto importati dall'estratto Edenred: si mostra solo il saldo (il controllo conterebbe due volte le spese)
   const buoniFromFile = !!buoni && state.movements.some((m) => !m.deleted && m.accountId === buoni.id && m.importId?.startsWith('ED:'));
   const buoniBalance = buoni ? accountBalance(state, buoni.id) : 0;
-  const banks = alive(state.accounts).filter((a) => a.kind === 'banca');
+  // saldi in Home: conti bancari, poi contanti, poi app di pagamento (solo i conti usati)
+  const BAL_ORDER: Partial<Record<string, number>> = { banca: 0, contanti: 1, app: 2 };
+  const cashAccounts = alive(state.accounts)
+    .filter((a) => BAL_ORDER[a.kind] !== undefined && state.movements.some((m) => !m.deleted && m.accountId === a.id))
+    .sort((a, b) => BAL_ORDER[a.kind]! - BAL_ORDER[b.kind]!);
   const vouchersDue = !buoniFromFile && voucherCheckDue(buoni);
   const toVerify = alive(state.recurrences).filter((r) => r.toVerify).length;
   const recMap = new Map(state.recurrences.map((r) => [r.id, r]));
@@ -185,16 +189,21 @@ export function Dashboard({ onAdd, goTo }: { onAdd: (d: MovementDraft) => void; 
         </Sheet>
       )}
 
-      {(banks.length > 0 || buoni || welfare || toVerify > 0) && (
+      {(cashAccounts.length > 0 || buoni || welfare || toVerify > 0) && (
         <section className="info-grid">
-          {/* saldi: conti bancari, buoni pasto e welfare affiancati */}
+          {/* riga 1: saldi di conti, contanti e app di pagamento */}
+          {cashAccounts.length > 0 && (
           <div className="balances">
-          {banks.map((a) => (
+          {cashAccounts.map((a) => (
             <div key={a.id} className="card mini">
-              <Landmark size={20} />
+              <Icon name={a.icon} size={20} />
               <span><small>{a.name}</small><strong>{money(accountBalance(state, a.id))}</strong><small>saldo ad oggi</small></span>
             </div>
           ))}
+          </div>
+          )}
+          {/* riga 2: buoni pasto e welfare */}
+          <div className="vouchers">
           {buoni && buoniFromFile && (
             <button className="card mini" onClick={() => setCheckVouchers(true)}>
               <Wallet size={20} />

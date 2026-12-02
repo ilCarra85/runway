@@ -533,11 +533,16 @@ label.imp-row { cursor: pointer; }
 .balances .card.mini span { min-width: 0; }
 .balances .card.mini small { overflow-wrap: anywhere; }
 @media (min-width: 760px) { .balances { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.vouchers { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.vouchers:empty { display: none; }
+.vouchers .card.mini { min-width: 0; gap: 8px; padding: 12px; }
+.vouchers .card.mini span { min-width: 0; }
+.vouchers .card.mini small { overflow-wrap: anywhere; }
 
 /* Home: scadenze ricorrenti larghe, rimborsi in attesa stretti al fianco */
 .due-row { display: grid; gap: 10px; }
-.due-row.split { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); align-items: start; }
-.due-row.split .card.mini.refunds { flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px; }
+.due-row.split { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
+.due-row.split .card.mini.refunds { flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; padding: 12px; height: 100%; }
 .due-row.split .card.mini.refunds span { min-width: 0; }
 .due-row.split .card.mini.refunds small { overflow-wrap: anywhere; }
 @media (max-width: 700px) {
