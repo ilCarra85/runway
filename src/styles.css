@@ -532,7 +532,7 @@ label.imp-row { cursor: pointer; }
 .balances .card.mini { min-width: 0; gap: 8px; padding: 12px; }
 .balances .card.mini span { min-width: 0; }
 .balances .card.mini small { overflow-wrap: anywhere; }
-@media (min-width: 760px) { .balances { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 760px) { .balances { grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); } }
 .vouchers { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .vouchers:empty { display: none; }
 .vouchers .card.mini { min-width: 0; gap: 8px; padding: 12px; }
@@ -541,10 +541,17 @@ label.imp-row { cursor: pointer; }
 
 /* Home: scadenze ricorrenti larghe, rimborsi in attesa stretti al fianco */
 .due-row { display: grid; gap: 10px; }
-.due-row.split { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
-.due-row.split .card.mini.refunds { flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; padding: 12px; height: 100%; }
-.due-row.split .card.mini.refunds span { min-width: 0; }
-.due-row.split .card.mini.refunds small { overflow-wrap: anywhere; }
+.due-row.split { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.due-side { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+.due-side .card.mini.side { flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; padding: 12px; min-width: 0; }
+.due-side .card.mini.side span { min-width: 0; }
+.due-side .card.mini.side small { overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  /* telefono: i riquadri laterali uno sopra l'altro, scadenze un po' più larghe */
+  .due-row.split { grid-template-columns: minmax(0, 5fr) minmax(0, 2fr); }
+  .due-side { display: flex; flex-direction: column; }
+  .due-side .card.mini.side { flex: 1; }
+}
 @media (max-width: 700px) {
   /* nella colonna stretta importo e pulsanti vanno sotto il nome */
   .due-row.split .row.static { flex-wrap: wrap; row-gap: 6px; }
@@ -552,3 +559,13 @@ label.imp-row { cursor: pointer; }
   .due-row.split .row.static .row-amount { margin-left: 48px; }
   .due-row.split .row.static .row-actions { margin-left: auto; }
 }
+
+/* Legenda "Come registrare" */
+.guide-sec { display: flex; flex-direction: column; gap: 6px; }
+.guide-title { margin: 8px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); }
+.guide-sec > p { margin: 0; }
+.guide-rules { display: flex; flex-direction: column; }
+.guide-rule { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; }
+.guide-rule + .guide-rule { border-top: 1px solid var(--border); }
+.guide-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.guide-chip { font-size: 13px; padding: 3px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }

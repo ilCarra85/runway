@@ -61,11 +61,13 @@ export function Dashboard({ onAdd, goTo }: { onAdd: (d: MovementDraft) => void; 
   // buoni pasto importati dall'estratto Edenred: si mostra solo il saldo (il controllo conterebbe due volte le spese)
   const buoniFromFile = !!buoni && state.movements.some((m) => !m.deleted && m.accountId === buoni.id && m.importId?.startsWith('ED:'));
   const buoniBalance = buoni ? accountBalance(state, buoni.id) : 0;
-  // saldi in Home: conti bancari, poi contanti, poi app di pagamento (solo i conti usati)
+  // saldi in Home: conti bancari, poi contanti (sempre), poi app di pagamento usate
   const BAL_ORDER: Partial<Record<string, number>> = { banca: 0, contanti: 1, app: 2 };
   const cashAccounts = alive(state.accounts)
-    .filter((a) => BAL_ORDER[a.kind] !== undefined && state.movements.some((m) => !m.deleted && m.accountId === a.id))
+    .filter((a) => BAL_ORDER[a.kind] !== undefined && (a.kind === 'contanti' || state.movements.some((m) => !m.deleted && m.accountId === a.id)))
     .sort((a, b) => BAL_ORDER[a.kind]! - BAL_ORDER[b.kind]!);
+  // conto delle spese dei figli pagate dall'altro genitore: accanto ai rimborsi, anche se vuoto
+  const parentAcc = alive(state.accounts).find((a) => a.kind === 'genitore');
   const vouchersDue = !buoniFromFile && voucherCheckDue(buoni);
   const toVerify = alive(state.recurrences).filter((r) => r.toVerify).length;
   const recMap = new Map(state.recurrences.map((r) => [r.id, r]));
@@ -193,7 +195,7 @@ export function Dashboard({ onAdd, goTo }: { onAdd: (d: MovementDraft) => void; 
         <section className="info-grid">
           {/* riga 1: saldi di conti, contanti e app di pagamento */}
           {cashAccounts.length > 0 && (
-          <div className="balances">
+          <div className="balances" style={{ '--n': cashAccounts.length } as React.CSSProperties}>
           {cashAccounts.map((a) => (
             <div key={a.id} className="card mini">
               <Icon name={a.icon} size={20} />
@@ -272,9 +274,9 @@ export function Dashboard({ onAdd, goTo }: { onAdd: (d: MovementDraft) => void; 
         </section>
       )}
 
-      {(due.length > 0 || refunds.length > 0) && (
-      // scadenze ricorrenti con accanto, più stretti, i rimborsi in attesa
-      <div className={`due-row${due.length > 0 && refunds.length > 0 ? ' split' : ''}`}>
+      {(due.length > 0 || refunds.length > 0 || parentAcc) && (
+      // scadenze ricorrenti con accanto, più stretti, rimborsi in attesa e conto dell'altro genitore
+      <div className={`due-row${due.length > 0 && (refunds.length > 0 || parentAcc) ? ' split' : ''}`}>
       {due.length > 0 && (
         <section className="card">
           <h3 className="card-title"><CalendarClock size={18} /> Scadenze ricorrenti</h3>
@@ -305,11 +307,21 @@ export function Dashboard({ onAdd, goTo }: { onAdd: (d: MovementDraft) => void; 
           )}
         </section>
       )}
-      {refunds.length > 0 && (
-        <button className="card mini refunds" onClick={() => setRefundsOpen(true)}>
-          <Briefcase size={20} />
-          <span><small>Rimborsi in attesa</small><strong>{money(refundTotal)}</strong><small>{refunds.length} spese</small></span>
-        </button>
+      {(refunds.length > 0 || parentAcc) && (
+        <div className="due-side">
+          {refunds.length > 0 && (
+            <button className="card mini side" onClick={() => setRefundsOpen(true)}>
+              <Briefcase size={20} />
+              <span><small>Rimborsi in attesa</small><strong>{money(refundTotal)}</strong><small>{refunds.length} spese</small></span>
+            </button>
+          )}
+          {parentAcc && (
+            <div className="card mini side">
+              <Icon name={parentAcc.icon} size={20} />
+              <span><small>{parentAcc.name}</small><strong>{money(accountBalance(state, parentAcc.id))}</strong><small>saldo ad oggi</small></span>
+            </div>
+          )}
+        </div>
       )}
       </div>
       )}

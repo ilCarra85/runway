@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Cloud, CloudAlert, CloudOff, FileUp, House, Landmark, Layers, List, LogIn, Menu, Plus, RefreshCw, Repeat, Settings as Cog, Store, Tags } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CircleHelp, Cloud, CloudAlert, CloudOff, FileUp, House, Landmark, Layers, List, LogIn, Menu, Plus, RefreshCw, Repeat, Settings as Cog, Store, Tags } from 'lucide-react';
 import { useStore } from './data/store';
 import { Dashboard } from './views/Dashboard';
 import { Movements } from './views/Movements';
@@ -11,6 +11,7 @@ import { Merchants } from './views/Merchants';
 import { Import } from './views/Import';
 import { Forecast } from './views/Forecast';
 import { DialogHost } from './components/Dialog';
+import { Guide } from './components/Guide';
 
 type Tab = 'home' | 'movimenti' | 'ricorrenze' | 'altro' | 'previsioni';
 type Sub = null | 'categorie' | 'gruppi' | 'conti' | 'enti' | 'impostazioni' | 'importa';
@@ -23,6 +24,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('home');
   const [sub, setSub] = useState<Sub>(null);
   const [form, setForm] = useState<MovementDraft | null>(null);
+  const [guide, setGuide] = useState(false);
 
   const go = (t: string) => {
     if (t === 'altro') { setTab('altro'); setSub('impostazioni'); }
@@ -41,11 +43,16 @@ export default function App() {
           : tab === 'previsioni' ? <button className="icon-btn" onClick={() => go('home')} aria-label="Indietro"><ChevronLeft /></button>
           : tab === 'home' ? <img src="./icon.svg" alt="" className="logo" /> : <span className="topbar-spacer" />}
         <h1>{tab === 'altro' && sub ? SUB_TITLES[sub] : TITLES[tab]}</h1>
+        <button className="icon-btn" title="Come registrare" aria-label="Come registrare" onClick={() => setGuide(true)}>
+          <CircleHelp size={20} />
+        </button>
         <button className={`icon-btn sync-btn s-${sync.status}`} title={syncTitle} aria-label={syncTitle}
           onClick={() => (sync.status === 'off' ? go('altro') : sync.run(true))}>
           <SyncIcon size={20} className={sync.status === 'syncing' ? 'spin' : ''} />
         </button>
       </header>
+
+      {guide && <Guide onClose={() => setGuide(false)} />}
 
       <main>
         {tab === 'home' && <Dashboard onAdd={setForm} goTo={go} />}

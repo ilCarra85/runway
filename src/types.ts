@@ -30,7 +30,8 @@ export interface Category extends Base {
   noForecast?: boolean;
 }
 
-export type AccountKind = 'banca' | 'app' | 'buoni' | 'welfare' | 'contanti' | 'carta';
+/** genitore: spese dei figli pagate dall'altro genitore (registrate al 50%). */
+export type AccountKind = 'banca' | 'app' | 'buoni' | 'welfare' | 'contanti' | 'carta' | 'genitore';
 export interface Account extends Base {
   name: string;
   icon: string;
