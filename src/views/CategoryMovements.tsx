@@ -1,0 +1,87 @@
+// Movimenti di una categoria o di un gruppo (da "Spese per categoria" in Home), anno per anno.
+import { useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useStore } from '../data/store';
+import { Badge } from '../components/Icon';
+import { Sheet } from '../components/ui';
+import { effectiveMine, makeCtx } from '../lib/stats';
+import { formatDate, monthLabel, todayISO } from '../lib/dates';
+import { money } from '../lib/format';
+import type { Movement } from '../types';
+
+/** Note brevi: per i bonifici importati dall'estratto conta la causale ("PER: …"), non l'intestazione della banca. */
+function shortNote(n: string): string {
+  const per = n.match(/PER:\s*(.+?)(?:\s*·?\s*(?:TRN|COMM|SPESE|E2E ID)\b|$)/i);
+  return (per ? per[1] : n).replace(/\s*·\s*/g, ' ').trim();
+}
+
+export function CategoryMovements({ title, categoryIds, initialYear, onClose, onEdit }: {
+  title: string;
+  categoryIds: string[];
+  initialYear: string;
+  onClose: () => void;
+  onEdit: (m: Movement) => void;
+}) {
+  const { state } = useStore();
+  const ctx = useMemo(() => makeCtx(state), [state]);
+  const ids = useMemo(() => new Set(categoryIds), [categoryIds]);
+  const all = useMemo(
+    () => state.movements.filter((m) => !m.deleted && !m.planned && ids.has(m.categoryId)),
+    [state.movements, ids]
+  );
+  // anni sfogliabili: dal primo movimento della categoria all'anno in corso
+  const lastYear = todayISO().slice(0, 4);
+  const firstYear = all.reduce((y, m) => (m.date.slice(0, 4) < y ? m.date.slice(0, 4) : y), lastYear);
+  const [year, setYear] = useState(initialYear < firstYear ? firstYear : initialYear > lastYear ? lastYear : initialYear);
+  const shift = (n: number) => setYear(String(Number(year) + n));
+
+  const list = all.filter((m) => m.date.startsWith(year)).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+  const mine = (m: Movement) => effectiveMine(m, ctx) * (m.kind === 'entrata' ? -1 : 1);
+  const total = list.reduce((s, m) => s + mine(m), 0);
+  const byMonth = new Map<string, Movement[]>();
+  for (const m of list) {
+    const k = m.date.slice(0, 7) + '-01';
+    if (!byMonth.has(k)) byMonth.set(k, []);
+    byMonth.get(k)!.push(m);
+  }
+  const accounts = new Map(state.accounts.map((a) => [a.id, a.name]));
+  const group = categoryIds.length > 1;
+
+  return (
+    <Sheet title={title} onClose={onClose}>
+      <div className="month-nav">
+        <button className="icon-btn" aria-label="Anno precedente" disabled={year <= firstYear} onClick={() => shift(-1)}><ChevronLeft /></button>
+        <span className="month-label">{year}</span>
+        <button className="icon-btn" aria-label="Anno successivo" disabled={year >= lastYear} onClick={() => shift(1)}><ChevronRight /></button>
+      </div>
+      <p className="muted small center">
+        {list.length ? <>{list.length} movimenti · totale <strong>{money(total)}</strong> · solo la tua quota</> : 'Nessun movimento in questo anno.'}
+      </p>
+      {[...byMonth].map(([mo, ms]) => (
+        <div key={mo}>
+          <h4 className="sheet-sub">{monthLabel(mo)} <span className="muted">{money(ms.reduce((s, m) => s + mine(m), 0))}</span></h4>
+          <div className="list">
+            {ms.map((m) => {
+              const c = ctx.cats.get(m.categoryId);
+              const v = effectiveMine(m, ctx);
+              return (
+                <button key={m.id} className="row" onClick={() => onEdit(m)}>
+                  <Badge icon={c?.icon ?? 'CircleHelp'} color={c?.color ?? '#64748b'} size={34} />
+                  <span className="row-main">
+                    <span className="row-title">{m.description || c?.name}{m.extraordinary && <span className="tag tag-planned">straordinaria</span>}</span>
+                    <span className="row-sub">{formatDate(m.date)} · {group && c ? `${c.name} · ` : ''}{accounts.get(m.accountId) ?? ''}</span>
+                    {m.notes && <span className="row-note">{shortNote(m.notes)}</span>}
+                  </span>
+                  <span className="row-amount">
+                    <strong className={m.kind === 'entrata' ? 'pos' : ''}>{m.kind === 'entrata' ? '+' : ''}{money(v)}</strong>
+                    {Math.abs(v - m.amount) > 0.005 && <small>su {money(m.amount)}</small>}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </Sheet>
+  );
+}

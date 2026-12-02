@@ -7,6 +7,7 @@ import { MonthlyChart } from '../components/MonthlyChart';
 import { monthlyForecast } from '../lib/forecast';
 import { useDocInbox } from '../docs/inbox';
 import { DocReview } from './DocReview';
+import { CategoryMovements } from './CategoryMovements';
 import { VoucherCheck, voucherCheckDue } from './VoucherCheck';
 import { voucherBalance } from '../lib/vouchers';
 import {
@@ -25,6 +26,8 @@ export function Dashboard({ onAdd, goTo }: { onAdd: (d: MovementDraft) => void; 
   const [custom, setCustom] = useState({ from: todayISO().slice(0, 4) + '-01-01', to: todayISO() });
   const [unit, setUnit] = useState<NormUnit>(() => (localStorage.getItem('runway.unit') as NormUnit) || 'mese');
   const [byGroup, setByGroup] = useState(false);
+  // categoria o gruppo aperto da "Spese per categoria"
+  const [catOpen, setCatOpen] = useState<{ title: string; ids: string[] } | null>(null);
   const inbox = useDocInbox();
   const [docsOpen, setDocsOpen] = useState(false);
 
@@ -340,7 +343,10 @@ export function Dashboard({ onAdd, goTo }: { onAdd: (d: MovementDraft) => void; 
         {rows.length === 0 && <p className="muted">Nessuna spesa nel periodo.</p>}
         <div className="cat-bars">
           {rows.map((r) => (
-            <div key={r.key} className="cat-bar">
+            <button key={r.key} className="cat-bar clickable" onClick={() => setCatOpen({
+              title: r.name,
+              ids: byGroup ? alive(state.categories).filter((c) => c.group === r.key).map((c) => c.id) : [r.key]
+            })}>
               <Badge icon={r.icon} color={r.color} size={34} />
               <div className="cat-bar-main">
                 <div className="cat-bar-head">
@@ -350,7 +356,8 @@ export function Dashboard({ onAdd, goTo }: { onAdd: (d: MovementDraft) => void; 
                 <div className="bar-track"><div className="bar-fill" style={{ width: `${(r.value / maxRow) * 100}%`, background: r.color }} /></div>
                 <small className="muted">{money(r.value)} nel periodo · {sum.expense > 0 ? Math.round((r.value / sum.expense) * 100) : 0}%</small>
               </div>
-            </div>
+              <ChevronRight size={18} className="muted" />
+            </button>
           ))}
         </div>
       </section>
@@ -365,6 +372,8 @@ export function Dashboard({ onAdd, goTo }: { onAdd: (d: MovementDraft) => void; 
           <ChevronRight size={18} className="muted" />
         </button>
       </section>
+      {catOpen && <CategoryMovements title={catOpen.title} categoryIds={catOpen.ids} initialYear={range.to.slice(0, 4)}
+        onClose={() => setCatOpen(null)} onEdit={(m) => onAdd(m)} />}
       {checkVouchers && buoni && <VoucherCheck account={buoni} previous={buoniFromFile ? buoniBalance : undefined} onClose={() => setCheckVouchers(false)} />}
       {checkWelfare && welfare && <VoucherCheck account={welfare} onClose={() => setCheckWelfare(false)} />}
     </div>
