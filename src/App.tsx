@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, CircleHelp, Cloud, CloudAlert, CloudOff, FileUp, House, Landmark, Layers, List, LogIn, Menu, Plus, RefreshCw, Repeat, Settings as Cog, Store, Tags } from 'lucide-react';
 import { useStore } from './data/store';
 import { Dashboard } from './views/Dashboard';
@@ -12,6 +12,7 @@ import { Import } from './views/Import';
 import { Forecast } from './views/Forecast';
 import { DialogHost } from './components/Dialog';
 import { Guide } from './components/Guide';
+import { closeTopSheet } from './components/ui';
 
 type Tab = 'home' | 'movimenti' | 'ricorrenze' | 'altro' | 'previsioni';
 type Sub = null | 'categorie' | 'gruppi' | 'conti' | 'enti' | 'impostazioni' | 'importa';
@@ -25,6 +26,31 @@ export default function App() {
   const [sub, setSub] = useState<Sub>(null);
   const [form, setForm] = useState<MovementDraft | null>(null);
   const [guide, setGuide] = useState(false);
+  const [exitHint, setExitHint] = useState(false);
+
+  // tasto indietro del telefono: chiude il foglio aperto, poi torna alla Home; dalla Home serve un secondo indietro per uscire.
+  // Una voce in più nella cronologia intercetta l'indietro; dopo il primo dalla Home non si rimette per 2 secondi,
+  // così il secondo indietro esce davvero dall'app.
+  const nav = useRef({ tab, sub, form, guide });
+  nav.current = { tab, sub, form, guide };
+  useEffect(() => {
+    let timer: number | undefined;
+    const guard = () => history.pushState({ runway: true }, '');
+    if (!history.state?.runway) guard();
+    const onPop = () => {
+      const n = nav.current;
+      if (closeTopSheet()) { guard(); return; }
+      if (n.tab !== 'home') {
+        setTab('home'); setSub(null); window.scrollTo(0, 0);
+        guard();
+        return;
+      }
+      setExitHint(true);
+      timer = window.setTimeout(() => { setExitHint(false); guard(); }, 2000);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => { window.removeEventListener('popstate', onPop); clearTimeout(timer); };
+  }, []);
 
   const go = (t: string) => {
     if (t === 'altro') { setTab('altro'); setSub('impostazioni'); }
@@ -96,6 +122,7 @@ export default function App() {
 
       {form && <MovementForm initial={form} onClose={() => setForm(null)} />}
       <DialogHost />
+      {exitHint && <div className="toast" role="status">Premi di nuovo indietro per uscire</div>}
     </div>
   );
 }

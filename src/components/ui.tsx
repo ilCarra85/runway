@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import type { Account, Category, Kind, Split } from '../types';
 import { Badge, Icon } from './Icon';
@@ -6,7 +6,25 @@ import { GROUP_ORDER } from '../data/seed';
 import { amountToInput, money, parseAmount } from '../lib/format';
 import { fitsKind, myShare } from '../lib/stats';
 
+// fogli aperti, dal più vecchio al più recente: il tasto indietro del telefono chiude l'ultimo
+const openSheets: { close: () => void }[] = [];
+
+/** Chiude il foglio aperto più in alto; false se non ce n'è nessuno. */
+export function closeTopSheet(): boolean {
+  const top = openSheets[openSheets.length - 1];
+  if (!top) return false;
+  top.close();
+  return true;
+}
+
 export function Sheet({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const entry = { close: () => closeRef.current() };
+    openSheets.push(entry);
+    return () => { const i = openSheets.indexOf(entry); if (i >= 0) openSheets.splice(i, 1); };
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);

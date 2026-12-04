@@ -1,12 +1,14 @@
 // Movimenti di una categoria o di un gruppo (da "Spese per categoria" in Home), anno per anno.
-// Con accountId: tutti i movimenti di un conto (dai saldi in Home), con l'importo intero come nel saldo.
+// Con accountId: tutti i movimenti di un conto (dai saldi in Home), con l'importo intero come nel saldo;
+// ci sono anche i movimenti previsti (segnati come previsti, prossime scadenze delle ricorrenze nei 12 mesi, data futura),
+// con l'etichetta «Prevista» e fuori dai totali, come nel saldo.
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock } from 'lucide-react';
 import { useStore } from '../data/store';
 import { Badge } from '../components/Icon';
 import { Sheet } from '../components/ui';
-import { effectiveMine, makeCtx } from '../lib/stats';
-import { formatDate, monthLabel, todayISO } from '../lib/dates';
+import { VIRTUAL_PREFIX, effectiveMine, makeCtx, upcomingMovements } from '../lib/stats';
+import { addMonths, formatDate, monthLabel, todayISO } from '../lib/dates';
 import { money } from '../lib/format';
 import type { Movement } from '../types';
 
@@ -27,12 +29,23 @@ export function CategoryMovements({ title, categoryIds = [], accountId, initialY
   const { state } = useStore();
   const ctx = useMemo(() => makeCtx(state), [state]);
   const ids = useMemo(() => new Set(categoryIds), [categoryIds]);
-  const all = useMemo(
-    () => state.movements.filter((m) => !m.deleted && !m.planned && (accountId ? m.accountId === accountId : ids.has(m.categoryId))),
-    [state.movements, ids, accountId]
-  );
-  // anni sfogliabili: dal primo movimento della categoria all'anno in corso
-  const lastYear = todayISO().slice(0, 4);
+  const today = todayISO();
+  const all = useMemo(() => {
+    if (!accountId) return state.movements.filter((m) => !m.deleted && !m.planned && ids.has(m.categoryId));
+    const upcoming = upcomingMovements(state, today, addMonths(today, 12));
+    return [...state.movements, ...upcoming].filter((m) => !m.deleted && m.accountId === accountId);
+  }, [state, ids, accountId, today]);
+  // conto: previsto = segnato come previsto, scadenza futura di una ricorrenza o movimento con data futura (non ancora nel saldo)
+  const future = (m: Movement) => !!accountId && (m.planned || m.date > today);
+  const open = (m: Movement) => {
+    // scadenza futura di una ricorrenza: si apre come registrazione anticipata
+    if (m.id.startsWith(VIRTUAL_PREFIX)) {
+      const { id: _id, createdAt: _c, updatedAt: _u, ...draft } = m;
+      onEdit({ ...draft, planned: false } as Movement);
+    } else onEdit(m);
+  };
+  // anni sfogliabili: dal primo movimento all'anno in corso (o all'ultimo con movimenti previsti)
+  const lastYear = all.reduce((y, m) => (m.date.slice(0, 4) > y ? m.date.slice(0, 4) : y), todayISO().slice(0, 4));
   const firstYear = all.reduce((y, m) => (m.date.slice(0, 4) < y ? m.date.slice(0, 4) : y), lastYear);
   const [year, setYear] = useState(initialYear < firstYear ? firstYear : initialYear > lastYear ? lastYear : initialYear);
   const shift = (n: number) => setYear(String(Number(year) + n));
@@ -40,7 +53,8 @@ export function CategoryMovements({ title, categoryIds = [], accountId, initialY
   const list = all.filter((m) => m.date.startsWith(year)).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
   // conto: importo intero con segno (entrate +, uscite −); categoria: la mia quota di spesa (entrate in negativo)
   const mine = (m: Movement) => accountId ? (m.kind === 'entrata' ? m.amount : -m.amount) : effectiveMine(m, ctx) * (m.kind === 'entrata' ? -1 : 1);
-  const total = list.reduce((s, m) => s + mine(m), 0);
+  const counted = (ms: Movement[]) => ms.filter((m) => !future(m)).reduce((s, m) => s + mine(m), 0);
+  const total = counted(list);
   const byMonth = new Map<string, Movement[]>();
   for (const m of list) {
     const k = m.date.slice(0, 7) + '-01';
@@ -66,16 +80,17 @@ export function CategoryMovements({ title, categoryIds = [], accountId, initialY
       </p>
       {[...byMonth].map(([mo, ms]) => (
         <div key={mo}>
-          <h4 className="sheet-sub">{monthLabel(mo)} <span className="muted">{money(ms.reduce((s, m) => s + mine(m), 0))}</span></h4>
+          <h4 className="sheet-sub">{monthLabel(mo)} <span className="muted">{money(counted(ms))}</span></h4>
           <div className="list">
             {ms.map((m) => {
               const c = ctx.cats.get(m.categoryId);
               const v = accountId ? m.amount : effectiveMine(m, ctx);
               return (
-                <button key={m.id} className="row" onClick={() => onEdit(m)}>
+                <button key={m.id} className={`row ${future(m) ? 'planned' : ''}`} onClick={() => open(m)}>
                   <Badge icon={c?.icon ?? 'CircleHelp'} color={c?.color ?? '#64748b'} size={34} />
                   <span className="row-main">
                     <span className="row-title">{m.description || c?.name}{m.extraordinary && <span className="tag tag-planned">straordinaria</span>}</span>
+                    {future(m) && <span className="row-tags"><span className="tag tag-planned"><Clock size={12} /> Prevista</span></span>}
                     <span className="row-sub">{formatDate(m.date)} · {group && c ? `${c.name}${accountId ? '' : ' · '}` : ''}{accountId ? '' : accounts.get(m.accountId) ?? ''}</span>
                     {m.notes && <span className="row-note">{shortNote(m.notes)}</span>}
                   </span>
