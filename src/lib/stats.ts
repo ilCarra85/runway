@@ -1,4 +1,4 @@
-import type { AppState, Category, Kind, Movement, Split } from '../types';
+import type { Account, AppState, Category, Kind, Movement, Split } from '../types';
 import { addDays, addMonths, daysBetween, endOfMonth, maxISO, minISO, startOfMonth, todayISO } from './dates';
 import { occurrencesBetween, recRefund } from './recurrence';
 
@@ -11,6 +11,12 @@ export function myShare(amount: number, split: Split): number {
 }
 
 export const alive = <T extends { deleted?: boolean }>(xs: T[]) => xs.filter((x) => !x.deleted);
+
+/** Conto proposto per un nuovo movimento: quello segnato come predefinito, altrimenti il primo in elenco. */
+export function defaultAccountId(accounts: Account[]): string {
+  const live = alive(accounts).sort((a, b) => a.order - b.order);
+  return (live.find((a) => a.isDefault) ?? live[0])?.id ?? '';
+}
 
 export interface Flow {
   kind: Kind;

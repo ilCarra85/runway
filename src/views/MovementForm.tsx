@@ -6,7 +6,7 @@ import { AccountChips, AmountInput, CategoryGrid, Field, Segmented, Sheet, Split
 import { amountToInput, money, parseAmount, uid } from '../lib/format';
 import { endOfMonth, formatDate, todayISO } from '../lib/dates';
 import { Badge } from '../components/Icon';
-import { fitsKind, myShare, refundOf } from '../lib/stats';
+import { defaultAccountId, fitsKind, myShare, refundOf } from '../lib/stats';
 import { confirmDialog } from '../components/Dialog';
 import { RefundLinks } from '../components/RefundLinks';
 import { PdfPreview } from './DocReview';
@@ -40,6 +40,9 @@ function TimelineIcon() {
   );
 }
 
+/** Categorie dei giroconti: uscita dal conto di partenza, entrata sul conto di arrivo. */
+const TRANSFER: Record<Kind, string> = { uscita: 'giroconto-out', entrata: 'giroconto-in' };
+
 export type MovementDraft = Partial<Movement> & { kind?: Kind };
 
 export function MovementForm({ initial, onClose }: { initial?: MovementDraft; onClose: () => void }) {
@@ -48,7 +51,7 @@ export function MovementForm({ initial, onClose }: { initial?: MovementDraft; on
   const [kind, setKind] = useState<Kind>(initial?.kind ?? 'uscita');
   const [amount, setAmount] = useState(amountToInput(initial?.amount));
   const [categoryId, setCategoryId] = useState(initial?.categoryId ?? '');
-  const [accountId, setAccountId] = useState(initial?.accountId ?? 'conto');
+  const [accountId, setAccountId] = useState(initial?.accountId ?? defaultAccountId(state.accounts));
   const [date, setDate] = useState(initial?.date ?? todayISO());
   const [time, setTime] = useState(initial?.time ?? '');
   const [description, setDescription] = useState(initial?.description ?? '');
@@ -65,6 +68,9 @@ export function MovementForm({ initial, onClose }: { initial?: MovementDraft; on
   const [notes, setNotes] = useState(initial?.notes ?? '');
   const [extraordinary, setExtraordinary] = useState(!!initial?.extraordinary);
   const [error, setError] = useState('');
+  // giroconto: conto di arrivo (uscita) o di partenza (entrata); il movimento gemello si crea e si aggiorna insieme
+  const peer = initial?.transferId ? state.movements.find((m) => m.id === initial.transferId && !m.deleted) : undefined;
+  const [otherAcc, setOtherAcc] = useState(peer?.accountId ?? '');
   // dopo «Registra» di un movimento da confermare: gli altri dello stesso ente da registrare insieme
   const [others, setOthers] = useState<{ list: Movement[]; pick: Set<string>; saved: Movement } | null>(null);
 
@@ -108,6 +114,7 @@ export function MovementForm({ initial, onClose }: { initial?: MovementDraft; on
   const refunded = Number.isFinite(value) ? (refundAmount ?? value) : 0;
   const leftToMe = Number.isFinite(value) ? Math.max(0, myShare(value, split) - refunded) : 0;
   const cat = state.categories.find((c) => c.id === categoryId);
+  const isTransfer = categoryId === TRANSFER.uscita || categoryId === TRANSFER.entrata;
 
   const pickCategory = (id: string) => {
     setCategoryId(id);
@@ -150,7 +157,24 @@ export function MovementForm({ initial, onClose }: { initial?: MovementDraft; on
       planned, extraordinary: extraordinary || undefined, recurrenceId: initial?.recurrenceId, occurrence: initial?.occurrence,
       notes: (renamed ? withOldName(initial?.description, notes.trim()) : notes.trim()) || undefined, demo: initial?.demo, createdAt: initial?.createdAt ?? now, updatedAt: now
     };
-    upsert('movements', m);
+    // giroconto con l'altro conto: il gemello ha tipo e categoria opposti, stessi importo, data, ora, descrizione e note
+    if (isTransfer && otherAcc && otherAcc !== accountId) {
+      const other: Kind = kind === 'uscita' ? 'entrata' : 'uscita';
+      const twin: Movement = {
+        ...(peer ?? { id: uid(), refund: 'none' as const, createdAt: now }),
+        kind: other, categoryId: TRANSFER[other], accountId: otherAcc, amount: value, date, time: time || undefined,
+        description: m.description, notes: m.notes, split: { mode: 'pct', value: 100 }, planned, transferId: id, updatedAt: now
+      };
+      m.transferId = twin.id;
+      upsertMany('movements', [m, twin]);
+    } else {
+      // tolto l'altro conto (o non più giroconto): il gemello creato qui si elimina, uno importato resta ma scollegato
+      if (peer) {
+        if (peer.importId) upsert('movements', { ...peer, transferId: undefined, updatedAt: now });
+        else remove('movements', peer.id);
+      }
+      upsert('movements', m);
+    }
     // categoria cambiata confermando un movimento importato: si adeguano gli altri dello stesso ente e gli import futuri
     if (initial?.toConfirm && initial.id) {
       const p = propagateCategory(state, initial as Movement, m);
@@ -217,13 +241,16 @@ export function MovementForm({ initial, onClose }: { initial?: MovementDraft; on
 
   const del = async () => {
     if (!initial?.id) return;
-    if (!await confirmDialog(initial.recurrenceId
+    if (!await confirmDialog(peer
+      ? `Eliminare questo giroconto? Viene eliminato anche il movimento sul conto ${state.accounts.find((a) => a.id === peer.accountId)?.name ?? 'collegato'}.`
+      : initial.recurrenceId
       ? 'Eliminare questo movimento? Vale come "saltato" per questa occorrenza della ricorrenza: non verrà ricreato.'
       : 'Eliminare questo movimento?', { ok: 'Elimina', danger: true })) return;
     // libera eventuali rimborsi collegati
     const freed = state.movements.filter((m) => m.refundIncomeId === initial.id).map((m) => ({ ...m, refund: 'pending' as const, refundIncomeId: undefined }));
     if (freed.length) upsertMany('movements', freed);
     remove('movements', initial.id);
+    if (peer) remove('movements', peer.id);
     onClose();
   };
 
@@ -283,6 +310,14 @@ export function MovementForm({ initial, onClose }: { initial?: MovementDraft; on
       <Field label={kind === 'uscita' ? 'Pagato con' : 'Accreditato su'}>
         <AccountChips accounts={state.accounts} value={accountId} onChange={setAccountId} />
       </Field>
+
+      {isTransfer && (
+        <Field label={kind === 'uscita' ? 'Verso il conto' : 'Dal conto'}
+          hint={otherAcc ? `Registra anche ${kind === 'uscita' ? "l'entrata" : "l'uscita"} su questo conto` : "Facoltativo: scegli un conto per non registrare a mano l'altro movimento"}>
+          <AccountChips accounts={state.accounts.filter((a) => a.id !== accountId)} value={otherAcc}
+            onChange={(id) => setOtherAcc(id === otherAcc ? '' : id)} />
+        </Field>
+      )}
 
       <Field label="Ripartizione" hint={cat && cat.split.value !== 100 ? `Predefinita per ${cat.name}` : undefined}>
         <SplitPicker split={split} onChange={(s) => { setSplit(s); setSplitTouched(true); }} amount={value} kind={kind} />

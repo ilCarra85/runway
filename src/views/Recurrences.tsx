@@ -11,7 +11,7 @@ import { AccountChips, AmountInput, CategoryGrid, Empty, Field, Segmented, Sheet
 import { cadenceLabel, estimateAmount, isOccurrence, nextOccurrence, timesPerYear } from '../lib/recurrence';
 import { formatDate, relativeDays, todayISO } from '../lib/dates';
 import { amountToInput, money, money0, parseAmount, uid } from '../lib/format';
-import { alive, myShare } from '../lib/stats';
+import { alive, defaultAccountId, myShare } from '../lib/stats';
 
 /** Valore del selettore «Fornitura» per leggere tutte le forniture della cartella. */
 const ALL_SUPPLIES = '*';
@@ -120,7 +120,7 @@ function RecurrenceForm({ initial, onClose }: { initial?: Recurrence; onClose: (
   const [name, setName] = useState(initial?.name ?? '');
   const [amount, setAmount] = useState(initial?.amountAuto ? '' : amountToInput(initial?.amount));
   const [categoryId, setCategoryId] = useState(initial?.categoryId ?? '');
-  const [accountId, setAccountId] = useState(initial?.accountId ?? 'conto');
+  const [accountId, setAccountId] = useState(initial?.accountId ?? defaultAccountId(state.accounts));
   const [split, setSplit] = useState<Split>(initial?.split ?? { mode: 'pct', value: 100 });
   const [every, setEvery] = useState(String(initial?.every ?? 1));
   const [unit, setUnit] = useState<Unit>(initial?.unit ?? 'mesi');

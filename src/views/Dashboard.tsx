@@ -28,6 +28,8 @@ export function Dashboard({ onAdd, goTo }: { onAdd: (d: MovementDraft) => void; 
   const [byGroup, setByGroup] = useState(false);
   // categoria o gruppo aperto da "Spese per categoria"
   const [catOpen, setCatOpen] = useState<{ title: string; ids: string[] } | null>(null);
+  // conto aperto dai saldi: tutti i suoi movimenti
+  const [accOpen, setAccOpen] = useState<{ id: string; name: string } | null>(null);
   const inbox = useDocInbox();
   const [docsOpen, setDocsOpen] = useState(false);
 
@@ -200,10 +202,10 @@ export function Dashboard({ onAdd, goTo }: { onAdd: (d: MovementDraft) => void; 
           {cashAccounts.length > 0 && (
           <div className="balances" style={{ '--n': cashAccounts.length } as React.CSSProperties}>
           {cashAccounts.map((a) => (
-            <div key={a.id} className="card mini">
+            <button key={a.id} className="card mini" onClick={() => setAccOpen({ id: a.id, name: a.name })}>
               <Icon name={a.icon} size={20} />
               <span><small>{a.name}</small><strong>{money(accountBalance(state, a.id))}</strong><small>saldo ad oggi</small></span>
-            </div>
+            </button>
           ))}
           </div>
           )}
@@ -319,10 +321,10 @@ export function Dashboard({ onAdd, goTo }: { onAdd: (d: MovementDraft) => void; 
             </button>
           )}
           {parentAcc && (
-            <div className="card mini side">
+            <button className="card mini side" onClick={() => setAccOpen({ id: parentAcc.id, name: parentAcc.name })}>
               <Icon name={parentAcc.icon} size={20} />
               <span><small>{parentAcc.name}</small><strong>{money(accountBalance(state, parentAcc.id))}</strong><small>saldo ad oggi</small></span>
-            </div>
+            </button>
           )}
         </div>
       )}
@@ -374,6 +376,8 @@ export function Dashboard({ onAdd, goTo }: { onAdd: (d: MovementDraft) => void; 
       </section>
       {catOpen && <CategoryMovements title={catOpen.title} categoryIds={catOpen.ids} initialYear={range.to.slice(0, 4)}
         onClose={() => setCatOpen(null)} onEdit={(m) => onAdd(m)} />}
+      {accOpen && <CategoryMovements title={accOpen.name} accountId={accOpen.id} initialYear={todayISO().slice(0, 4)}
+        onClose={() => setAccOpen(null)} onEdit={(m) => onAdd(m)} />}
       {checkVouchers && buoni && <VoucherCheck account={buoni} previous={buoniFromFile ? buoniBalance : undefined} onClose={() => setCheckVouchers(false)} />}
       {checkWelfare && welfare && <VoucherCheck account={welfare} onClose={() => setCheckWelfare(false)} />}
     </div>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { EyeOff, Plus, TrendingUp, Trash2 } from 'lucide-react';
+import { EyeOff, Plus, Star, TrendingUp, Trash2 } from 'lucide-react';
 import type { Account, AccountKind, AppState, Category, CategoryKind, Kind, Split } from '../types';
 import { useStore } from '../data/store';
 import { Badge, ICONS, Icon } from '../components/Icon';
@@ -139,18 +139,25 @@ const ACCOUNT_KINDS: { value: AccountKind; label: string }[] = [
 ];
 
 export function Accounts() {
-  const { state, upsert, remove } = useStore();
+  const { state, upsert, upsertMany, remove } = useStore();
   const [edit, setEdit] = useState<Account | 'new' | null>(null);
+  const [isDefault, setIsDefault] = useState(false);
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('Landmark');
   const [kind, setKind] = useState<AccountKind>('banca');
   const open = (a: Account | 'new') => {
     setEdit(a);
     setName(a === 'new' ? '' : a.name); setIcon(a === 'new' ? 'Landmark' : a.icon); setKind(a === 'new' ? 'banca' : a.kind);
+    setIsDefault(a !== 'new' && !!a.isDefault);
   };
   const save = () => {
     if (!name.trim() || !edit) return;
-    upsert('accounts', { id: edit === 'new' ? uid() : edit.id, name: name.trim(), icon, kind, order: edit === 'new' ? state.accounts.length : edit.order, updatedAt: Date.now() });
+    const now = Date.now();
+    // si conservano gli altri campi del conto (controllo buoni, riferimenti degli estratti)
+    const acc: Account = { ...(edit === 'new' ? { id: uid(), order: state.accounts.length } : edit), name: name.trim(), icon, kind, isDefault: isDefault || undefined, updatedAt: now };
+    // un solo conto predefinito: gli altri perdono il segno
+    const others = isDefault ? state.accounts.filter((a) => a.isDefault && a.id !== acc.id).map((a) => ({ ...a, isDefault: undefined, updatedAt: now })) : [];
+    if (others.length) upsertMany('accounts', [acc, ...others]); else upsert('accounts', acc);
     setEdit(null);
   };
   return (
@@ -160,7 +167,7 @@ export function Accounts() {
         {state.accounts.filter((a) => !a.deleted).sort((a, b) => a.order - b.order).map((a) => (
           <button key={a.id} className="row" onClick={() => open(a)}>
             <Badge icon={a.icon} color="#64748b" />
-            <span className="row-main"><span className="row-title">{a.name}</span><span className="row-sub">{ACCOUNT_KINDS.find((k) => k.value === a.kind)?.label}</span></span>
+            <span className="row-main"><span className="row-title">{a.name}</span><span className="row-sub">{ACCOUNT_KINDS.find((k) => k.value === a.kind)?.label}{a.isDefault && ' · predefinito'}</span></span>
           </button>
         ))}
       </div>
@@ -174,6 +181,10 @@ export function Accounts() {
           <Field label="Icona"><div className="icon-picker">{['Landmark', 'CreditCard', 'Smartphone', 'Wallet', 'Banknote', 'PiggyBank', 'Coins', 'HandCoins'].map((n) => (
             <button key={n} type="button" className={`icon-opt ${n === icon ? 'on' : ''}`} onClick={() => setIcon(n)} aria-label={n}><Icon name={n} size={20} /></button>
           ))}</div></Field>
+          <div className="toggles">
+            <Toggle checked={isDefault} onChange={setIsDefault} icon={<Star size={20} />} label="Conto predefinito"
+              hint="Già selezionato quando registri un nuovo movimento o una nuova ricorrenza" />
+          </div>
         </Sheet>
       )}
     </div>

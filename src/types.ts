@@ -45,6 +45,8 @@ export interface Account extends Base {
   voucherValue?: number;
   /** Conto bancario: riferimenti degli estratti conto importati qui (fine del numero di conto o intestatari), separati da "|". */
   bankRef?: string;
+  /** Conto proposto quando si registra un nuovo movimento o una nuova ricorrenza (uno solo). */
+  isDefault?: boolean;
 }
 
 /** Spesa anticipata da me e rimborsata dal lavoro in busta paga. */
@@ -89,6 +91,8 @@ export interface Movement extends Base {
   planned: boolean;
   recurrenceId?: string;
   occurrence?: string;
+  /** Giroconto: movimento gemello sull'altro conto (uscita ↔ entrata), creato e aggiornato insieme. */
+  transferId?: string;
   notes?: string;
   demo?: boolean;
   createdAt: number;

@@ -1,4 +1,5 @@
 // Movimenti di una categoria o di un gruppo (da "Spese per categoria" in Home), anno per anno.
+// Con accountId: tutti i movimenti di un conto (dai saldi in Home), con l'importo intero come nel saldo.
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useStore } from '../data/store';
@@ -15,9 +16,10 @@ function shortNote(n: string): string {
   return (per ? per[1] : n).replace(/\s*·\s*/g, ' ').trim();
 }
 
-export function CategoryMovements({ title, categoryIds, initialYear, onClose, onEdit }: {
+export function CategoryMovements({ title, categoryIds = [], accountId, initialYear, onClose, onEdit }: {
   title: string;
-  categoryIds: string[];
+  categoryIds?: string[];
+  accountId?: string;
   initialYear: string;
   onClose: () => void;
   onEdit: (m: Movement) => void;
@@ -26,8 +28,8 @@ export function CategoryMovements({ title, categoryIds, initialYear, onClose, on
   const ctx = useMemo(() => makeCtx(state), [state]);
   const ids = useMemo(() => new Set(categoryIds), [categoryIds]);
   const all = useMemo(
-    () => state.movements.filter((m) => !m.deleted && !m.planned && ids.has(m.categoryId)),
-    [state.movements, ids]
+    () => state.movements.filter((m) => !m.deleted && !m.planned && (accountId ? m.accountId === accountId : ids.has(m.categoryId))),
+    [state.movements, ids, accountId]
   );
   // anni sfogliabili: dal primo movimento della categoria all'anno in corso
   const lastYear = todayISO().slice(0, 4);
@@ -36,7 +38,8 @@ export function CategoryMovements({ title, categoryIds, initialYear, onClose, on
   const shift = (n: number) => setYear(String(Number(year) + n));
 
   const list = all.filter((m) => m.date.startsWith(year)).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
-  const mine = (m: Movement) => effectiveMine(m, ctx) * (m.kind === 'entrata' ? -1 : 1);
+  // conto: importo intero con segno (entrate +, uscite −); categoria: la mia quota di spesa (entrate in negativo)
+  const mine = (m: Movement) => accountId ? (m.kind === 'entrata' ? m.amount : -m.amount) : effectiveMine(m, ctx) * (m.kind === 'entrata' ? -1 : 1);
   const total = list.reduce((s, m) => s + mine(m), 0);
   const byMonth = new Map<string, Movement[]>();
   for (const m of list) {
@@ -45,7 +48,7 @@ export function CategoryMovements({ title, categoryIds, initialYear, onClose, on
     byMonth.get(k)!.push(m);
   }
   const accounts = new Map(state.accounts.map((a) => [a.id, a.name]));
-  const group = categoryIds.length > 1;
+  const group = categoryIds.length > 1 || !!accountId;
 
   return (
     <Sheet title={title} onClose={onClose}>
@@ -55,7 +58,11 @@ export function CategoryMovements({ title, categoryIds, initialYear, onClose, on
         <button className="icon-btn" aria-label="Anno successivo" disabled={year >= lastYear} onClick={() => shift(1)}><ChevronRight /></button>
       </div>
       <p className="muted small center">
-        {list.length ? <>{list.length} movimenti · totale <strong>{money(total)}</strong> · solo la tua quota</> : 'Nessun movimento in questo anno.'}
+        {list.length
+          ? accountId
+            ? <>{list.length} movimenti · entrate meno uscite <strong className={total < 0 ? 'neg' : 'pos'}>{money(total)}</strong> · importi interi</>
+            : <>{list.length} movimenti · totale <strong>{money(total)}</strong> · solo la tua quota</>
+          : 'Nessun movimento in questo anno.'}
       </p>
       {[...byMonth].map(([mo, ms]) => (
         <div key={mo}>
@@ -63,17 +70,17 @@ export function CategoryMovements({ title, categoryIds, initialYear, onClose, on
           <div className="list">
             {ms.map((m) => {
               const c = ctx.cats.get(m.categoryId);
-              const v = effectiveMine(m, ctx);
+              const v = accountId ? m.amount : effectiveMine(m, ctx);
               return (
                 <button key={m.id} className="row" onClick={() => onEdit(m)}>
                   <Badge icon={c?.icon ?? 'CircleHelp'} color={c?.color ?? '#64748b'} size={34} />
                   <span className="row-main">
                     <span className="row-title">{m.description || c?.name}{m.extraordinary && <span className="tag tag-planned">straordinaria</span>}</span>
-                    <span className="row-sub">{formatDate(m.date)} · {group && c ? `${c.name} · ` : ''}{accounts.get(m.accountId) ?? ''}</span>
+                    <span className="row-sub">{formatDate(m.date)} · {group && c ? `${c.name}${accountId ? '' : ' · '}` : ''}{accountId ? '' : accounts.get(m.accountId) ?? ''}</span>
                     {m.notes && <span className="row-note">{shortNote(m.notes)}</span>}
                   </span>
                   <span className="row-amount">
-                    <strong className={m.kind === 'entrata' ? 'pos' : ''}>{m.kind === 'entrata' ? '+' : ''}{money(v)}</strong>
+                    <strong className={m.kind === 'entrata' ? 'pos' : ''}>{m.kind === 'entrata' ? '+' : accountId ? '−' : ''}{money(v)}</strong>
                     {Math.abs(v - m.amount) > 0.005 && <small>su {money(m.amount)}</small>}
                   </span>
                 </button>
