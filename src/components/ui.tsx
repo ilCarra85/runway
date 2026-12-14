@@ -163,6 +163,24 @@ const choiceOf = (s: Split): SplitChoice =>
   s.mode === 'amount' ? 'amount' : s.value === 100 ? 'mine' : s.value === 50 ? 'half' : 'pct';
 
 /** Selettore della "mia quota". */
+/**
+ * Testo di un campo numerico tenuto a parte dal valore: si può scrivere "12," o "12,5" senza che venga
+ * riformattato a ogni tasto. Si riallinea solo se il valore cambia da fuori (es. scelta 50 / 50).
+ */
+function NumberText({ value, format, onChange, children }: {
+  value: number; format: (v: number) => string; onChange: (v: number) => void;
+  children: (text: string, set: (t: string) => void) => ReactNode;
+}) {
+  const [text, setText] = useState(() => format(value));
+  const parsed = parseAmount(text);
+  if ((Number.isFinite(parsed) ? parsed : 0) !== value && !(text === '' && value === 0)) {
+    // valore cambiato da fuori: si mostra quello
+    const t = format(value);
+    if (t !== text) setText(t);
+  }
+  return <>{children(text, (t) => { setText(t); const v = parseAmount(t); onChange(Number.isFinite(v) ? v : 0); })}</>;
+}
+
 export function SplitPicker({ split, onChange, amount, kind }: { split: Split; onChange: (s: Split) => void; amount: number; kind: Kind }) {
   const choice = choiceOf(split);
   const total = Number.isFinite(amount) ? amount : 0;
@@ -184,17 +202,19 @@ export function SplitPicker({ split, onChange, amount, kind }: { split: Split; o
       {choice === 'pct' && (
         <div className="split-input">
           <span>La mia quota</span>
-          <input inputMode="decimal" value={String(split.value)} onChange={(e) => {
-            const v = Math.max(0, Math.min(100, Number(e.target.value.replace(',', '.')) || 0));
-            onChange({ mode: 'pct', value: v });
-          }} />
+          <NumberText value={split.value} format={(v) => String(v).replace('.', ',')}
+            onChange={(v) => onChange({ mode: 'pct', value: Math.max(0, Math.min(100, v)) })}>
+            {(text, set) => <input inputMode="decimal" value={text} onChange={(e) => set(e.target.value.replace(/[^\d.,]/g, ''))} />}
+          </NumberText>
           <span>%</span>
         </div>
       )}
       {choice === 'amount' && (
         <div className="split-input">
           <span>La mia quota</span>
-          <AmountInput value={amountToInput(split.value)} onChange={(v) => onChange({ mode: 'amount', value: parseAmount(v) || 0 })} />
+          <NumberText value={split.value} format={amountToInput} onChange={(v) => onChange({ mode: 'amount', value: v })}>
+            {(text, set) => <AmountInput value={text} onChange={set} />}
+          </NumberText>
         </div>
       )}
       {choice !== 'mine' && total > 0 && (
