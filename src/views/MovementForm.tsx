@@ -114,6 +114,9 @@ export function MovementForm({ initial, onClose }: { initial?: MovementDraft; on
   const refunded = Number.isFinite(value) ? (refundAmount ?? value) : 0;
   const leftToMe = Number.isFinite(value) ? Math.max(0, myShare(value, split) - refunded) : 0;
   const cat = state.categories.find((c) => c.id === categoryId);
+  // categoria esclusa dalle statistiche (es. giroconto): rimborso, previsione, straordinaria e competenza non hanno senso
+  const excl = !!cat?.excluded;
+  const exclHint = 'Non disponibile: la categoria è esclusa dalle statistiche';
   const isTransfer = categoryId === TRANSFER.uscita || categoryId === TRANSFER.entrata;
 
   const pickCategory = (id: string) => {
@@ -147,14 +150,14 @@ export function MovementForm({ initial, onClose }: { initial?: MovementDraft; on
       importId: initial?.importId, docFileId: initial?.docFileId, docName: initial?.docName, mealVouchers: initial?.mealVouchers,
       id, kind, amount: value, categoryId, accountId, date, time: time || undefined,
       description: description.trim() || cat?.name || '',
-      split, refund: kind === 'uscita' && refund !== 'none' ? (incomeId ? 'reimbursed' : 'pending') : 'none',
-      refundAmount: kind === 'uscita' && refund !== 'none' ? refundAmount : undefined,
-      refundIncomeId: kind === 'uscita' && refund !== 'none' && incomeId ? incomeId : undefined,
+      split, refund: kind === 'uscita' && refund !== 'none' && !excl ? (incomeId ? 'reimbursed' : 'pending') : 'none',
+      refundAmount: kind === 'uscita' && refund !== 'none' && !excl ? refundAmount : undefined,
+      refundIncomeId: kind === 'uscita' && refund !== 'none' && !excl && incomeId ? incomeId : undefined,
       refundIn: kind === 'entrata' && linkRefunds ? true : undefined,
       refundExpected: kind === 'entrata' && linkRefunds ? refundTarget : undefined,
-      compFrom: comp ? compFrom + '-01' : undefined,
-      compTo: comp ? endOfMonth(compTo + '-01') : undefined,
-      planned, extraordinary: extraordinary || undefined, recurrenceId: initial?.recurrenceId, occurrence: initial?.occurrence,
+      compFrom: comp && !excl ? compFrom + '-01' : undefined,
+      compTo: comp && !excl ? endOfMonth(compTo + '-01') : undefined,
+      planned: planned && !excl, extraordinary: (extraordinary && !excl) || undefined, recurrenceId: initial?.recurrenceId, occurrence: initial?.occurrence,
       notes: (renamed ? withOldName(initial?.description, notes.trim()) : notes.trim()) || undefined, demo: initial?.demo, createdAt: initial?.createdAt ?? now, updatedAt: now
     };
     // giroconto con l'altro conto: il gemello ha tipo e categoria opposti, stessi importo, data, ora, descrizione e note
@@ -163,7 +166,7 @@ export function MovementForm({ initial, onClose }: { initial?: MovementDraft; on
       const twin: Movement = {
         ...(peer ?? { id: uid(), refund: 'none' as const, createdAt: now }),
         kind: other, categoryId: TRANSFER[other], accountId: otherAcc, amount: value, date, time: time || undefined,
-        description: m.description, notes: m.notes, split: { mode: 'pct', value: 100 }, planned, transferId: id, updatedAt: now
+        description: m.description, notes: m.notes, split: { mode: 'pct', value: 100 }, planned: m.planned, transferId: id, updatedAt: now
       };
       m.transferId = twin.id;
       upsertMany('movements', [m, twin]);
@@ -326,12 +329,12 @@ export function MovementForm({ initial, onClose }: { initial?: MovementDraft; on
       <div className="toggles">
         {kind === 'uscita' && (
           <Toggle checked={refund !== 'none'} onChange={(v) => setRefund(v ? (refund === 'reimbursed' ? 'reimbursed' : 'pending') : 'none')}
-            icon={<Briefcase size={20} />} label="Rimborsabile"
-            hint={refund === 'none' ? 'Nessun rimborso'
+            icon={<Briefcase size={20} />} label="Rimborsabile" disabled={excl}
+            hint={excl ? exclHint : refund === 'none' ? 'Nessun rimborso'
               : incomeId ? 'Rimborsata: la parte rimborsata non conta nelle tue spese'
               : "Da rimborsare: scegli l'entrata che la rimborsa quando arriva"} />
         )}
-        {kind === 'uscita' && refund !== 'none' && (
+        {kind === 'uscita' && refund !== 'none' && !excl && (
           <Field label="Rimborsata da" hint={!refundIncomes.some((m) => m.date >= date) && !incomeId ? 'Nessuna entrata con «Contiene rimborso» da questa data in poi' : undefined}>
             <select value={incomeId} onChange={(e) => setIncomeId(e.target.value)}>
               <option value="">Non ancora rimborsata</option>
@@ -341,7 +344,7 @@ export function MovementForm({ initial, onClose }: { initial?: MovementDraft; on
             </select>
           </Field>
         )}
-        {kind === 'uscita' && refund !== 'none' && (
+        {kind === 'uscita' && refund !== 'none' && !excl && (
           <Field label="Importo rimborsato"
             hint={leftToMe > 0 ? `${money(leftToMe)} restano a tuo carico e contano come spesa` : 'Rimborso totale: non conta nelle tue spese'}>
             <div className="refund-amount">
@@ -353,15 +356,15 @@ export function MovementForm({ initial, onClose }: { initial?: MovementDraft; on
         )}
         <Toggle checked={planned} onChange={(v) => { setPlanned(v); setPlannedTouched(true); }} icon={<Clock size={20} />}
           label={kind === 'uscita' ? 'Spesa prevista / ipotetica' : 'Entrata prevista'}
-          hint="Conta solo nelle proiezioni, non nel consuntivo" />
+          disabled={excl} hint={excl ? exclHint : 'Conta solo nelle proiezioni, non nel consuntivo'} />
         <Toggle checked={extraordinary} onChange={setExtraordinary} icon={<Sparkle size={20} />}
           label={kind === 'uscita' ? 'Spesa straordinaria' : 'Entrata straordinaria'}
-          hint="Una tantum: conta nei totali ma non nelle medie né nella previsione" />
-        <Toggle checked={comp} onChange={setComp} icon={<CalendarRange size={20} />} label="Periodo di competenza"
-          hint="Es. bolletta bimestrale: l'importo viene spalmato sui mesi" />
+          disabled={excl} hint={excl ? exclHint : 'Una tantum: conta nei totali ma non nelle medie né nella previsione'} />
+        <Toggle checked={comp} onChange={setComp} icon={<CalendarRange size={20} />} label="Periodo di competenza" disabled={excl}
+          hint={excl ? exclHint : "Es. bolletta bimestrale: l'importo viene spalmato sui mesi"} />
       </div>
 
-      {comp && (
+      {comp && !excl && (
         <div className="row-2">
           <Field label="Dal mese"><input type="month" value={compFrom} onChange={(e) => setCompFrom(e.target.value)} /></Field>
           <Field label="Al mese"><input type="month" value={compTo} onChange={(e) => setCompTo(e.target.value)} /></Field>

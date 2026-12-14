@@ -131,7 +131,9 @@ export function Movements({ onEdit }: { onEdit: (m: Movement) => void }) {
             {ms.map((m) => {
               const c = ctx.cats.get(m.categoryId);
               const acc = accounts.get(m.accountId);
-              const mine = m.refund !== 'none' ? myShare(m.amount, m.split) : effectiveMine(m, ctx);
+              // esclusi dalle statistiche (giroconti…): la tua quota è zero. "su X" quando la quota non è l'importo intero
+              const excluded = !!c?.excluded;
+              const mine = excluded ? 0 : m.refund !== 'none' ? myShare(m.amount, m.split) : effectiveMine(m, ctx);
               const shared = !(m.split.mode === 'pct' && m.split.value === 100);
               const partial = m.refund !== 'none' && refundOf(m) < m.amount;
               return (
@@ -157,7 +159,7 @@ export function Movements({ onEdit }: { onEdit: (m: Movement) => void }) {
                   </span>
                   <span className="row-amount">
                     <strong className={m.kind === 'entrata' ? 'pos' : ''}>{m.kind === 'entrata' ? '+' : '−'}{money(mine)}</strong>
-                    {shared && <small>su {money(m.amount)}</small>}
+                    {(shared || Math.abs(mine - m.amount) > 0.005) && <small>su {money(m.amount)}</small>}
                   </span>
                 </button>
               );

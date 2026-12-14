@@ -68,11 +68,12 @@ export function Field({ label, children, hint }: { label: string; children: Reac
   );
 }
 
-export function Toggle({ checked, onChange, icon, label, hint }: {
-  checked: boolean; onChange: (v: boolean) => void; icon?: ReactNode; label: string; hint?: string;
+export function Toggle({ checked, onChange, icon, label, hint, disabled }: {
+  checked: boolean; onChange: (v: boolean) => void; icon?: ReactNode; label: string; hint?: string; disabled?: boolean;
 }) {
   return (
-    <button type="button" className={`toggle-row ${checked ? 'on' : ''}`} onClick={() => onChange(!checked)} aria-pressed={checked}>
+    <button type="button" className={`toggle-row ${checked && !disabled ? 'on' : ''} ${disabled ? 'disabled' : ''}`} disabled={disabled}
+      onClick={() => onChange(!checked)} aria-pressed={checked && !disabled}>
       {icon && <span className="toggle-icon">{icon}</span>}
       <span className="toggle-text"><strong>{label}</strong>{hint && <small>{hint}</small>}</span>
       <span className="switch" aria-hidden><span /></span>
