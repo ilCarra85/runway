@@ -11,6 +11,18 @@ import { VIRTUAL_PREFIX, effectiveMine, makeCtx, myShare, refundOf, upcomingMove
 /** Prevista: segnata come tale, oppure con data futura (non ancora avvenuta, come per i saldi). */
 const isPlanned = (m: Movement) => !!m.planned || m.date > todayISO();
 
+/**
+ * Ricerca negli importi: "29" trova gli importi da 29 a 29,99; "29,9" o "29.90" quelli che iniziano così.
+ * Si confrontano l'importo intero e la tua quota. Restituisce undefined se il testo non è un importo.
+ */
+function amountQuery(q: string): ((v: number) => boolean) | undefined {
+  let t = q.replace(/[€\s+\-−]/g, '');
+  t = t.includes(',') ? t.replace(/\./g, '') : t.replace('.', ',');
+  if (!/^\d+(,\d{0,2})?$/.test(t)) return undefined;
+  if (!t.includes(',')) return (v) => Math.trunc(Math.abs(v) + 0.005) === Number(t);
+  return (v) => Math.abs(v).toFixed(2).replace('.', ',').startsWith(t);
+}
+
 type KindFilter = 'tutti' | 'uscita' | 'entrata' | 'previsti' | 'rimborsi' | 'confermare' | 'straordinari';
 
 export function Movements({ onEdit }: { onEdit: (m: Movement) => void }) {
@@ -24,6 +36,7 @@ export function Movements({ onEdit }: { onEdit: (m: Movement) => void }) {
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
     // il nome esatto di un conto mostra solo i movimenti di quel conto (es. "Laura")
+    const amt = s ? amountQuery(s) : undefined;
     const acc = s ? state.accounts.find((a) => !a.deleted && a.name.toLowerCase() === s) : undefined;
     // occorrenze future delle ricorrenze: nel mese mostrato, o nei prossimi 12 mesi per "Tutti i movimenti"
     const upcoming = month
@@ -34,7 +47,7 @@ export function Movements({ onEdit }: { onEdit: (m: Movement) => void }) {
       .filter((m) => !month || (m.date >= month && m.date <= endOfMonth(month)))
       .filter((m) => kf === 'tutti' || (kf === 'previsti' ? isPlanned(m) : kf === 'rimborsi' ? m.refund !== 'none' : kf === 'confermare' ? !!m.toConfirm : kf === 'straordinari' ? !!m.extraordinary : m.kind === kf))
       .filter((m) => !cat || m.categoryId === cat)
-      .filter((m) => acc ? m.accountId === acc.id : !s || m.description.toLowerCase().includes(s) || ctx.cats.get(m.categoryId)?.name.toLowerCase().includes(s) || m.notes?.toLowerCase().includes(s))
+      .filter((m) => acc ? m.accountId === acc.id : !s || m.description.toLowerCase().includes(s) || ctx.cats.get(m.categoryId)?.name.toLowerCase().includes(s) || m.notes?.toLowerCase().includes(s) || (!!amt && (amt(m.amount) || amt(effectiveMine(m, ctx)))))
       .sort((a, b) => b.date.localeCompare(a.date) || (b.time ?? '').localeCompare(a.time ?? '') || b.createdAt - a.createdAt);
   }, [state, month, q, kf, cat, ctx]);
 
@@ -89,7 +102,7 @@ export function Movements({ onEdit }: { onEdit: (m: Movement) => void }) {
       <div className="filters">
         <div className="search">
           <Search size={18} />
-          <input placeholder="Cerca descrizione, categoria, note, conto…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input placeholder="Cerca descrizione, categoria, note, conto, importo…" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <div className="filter-row">
           <Segmented<KindFilter> value={kf} onChange={setKf} className="small scroll" options={[
