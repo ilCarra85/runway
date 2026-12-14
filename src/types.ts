@@ -73,6 +73,8 @@ export interface Movement extends Base {
   toConfirm?: boolean;
   /** Spesa/entrata straordinaria (una tantum): conta nei totali ma non nelle medie né nella previsione. */
   extraordinary?: boolean;
+  /** Categoria esclusa dalle statistiche: parte dell'importo che conta comunque (assente = tutto escluso). */
+  countedAmount?: number;
   /** File Drive (bolletta, busta paga) da cui è stato registrato o confermato. */
   docFileId?: string;
   docName?: string;

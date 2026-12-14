@@ -52,10 +52,16 @@ export function makeCtx(state: AppState): Ctx {
   return { cats, linkedRefunds, registered };
 }
 
-/** Quota mia effettiva (0 se esclusa; per le spese rimborsabili conta solo la parte non rimborsata). */
+/**
+ * Quota mia effettiva. Categoria esclusa: solo la parte indicata come non esclusa (countedAmount), ripartita come il movimento.
+ * Per le spese rimborsabili conta solo la parte non rimborsata.
+ */
 export function effectiveMine(m: Movement, ctx: Ctx): number {
   if (m.deleted) return 0;
-  if (ctx.cats.get(m.categoryId)?.excluded) return 0;
+  if (ctx.cats.get(m.categoryId)?.excluded) {
+    const c = Math.min(m.countedAmount ?? 0, m.amount);
+    return c > 0 ? myShare(m.amount, m.split) * (c / m.amount) : 0;
+  }
   if (m.kind === 'uscita' && m.refund !== 'none') return Math.max(0, myShare(m.amount, m.split) - refundOf(m));
   let base = m.amount;
   if (m.kind === 'entrata') base = Math.max(0, base - (ctx.linkedRefunds.get(m.id) ?? 0));

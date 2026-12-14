@@ -67,6 +67,8 @@ export function MovementForm({ initial, onClose }: { initial?: MovementDraft; on
   const [compTo, setCompTo] = useState((initial?.compTo ?? date).slice(0, 7));
   const [notes, setNotes] = useState(initial?.notes ?? '');
   const [extraordinary, setExtraordinary] = useState(!!initial?.extraordinary);
+  // categoria esclusa: parte dell'importo che conta comunque nelle statistiche (vuoto = tutto escluso)
+  const [counted, setCounted] = useState(amountToInput(initial?.countedAmount));
   const [error, setError] = useState('');
   // giroconto: conto di arrivo (uscita) o di partenza (entrata); il movimento gemello si crea e si aggiorna insieme
   const peer = initial?.transferId ? state.movements.find((m) => m.id === initial.transferId && !m.deleted) : undefined;
@@ -108,6 +110,7 @@ export function MovementForm({ initial, onClose }: { initial?: MovementDraft; on
   const usage = useMemo(() => categoryUsage(state.movements), [state.movements]);
   const value = parseAmount(amount);
   const refundValue = parseAmount(refundAmt);
+  const countedValue = parseAmount(counted);
   // undefined = rimborso totale
   const refundAmount = refundAmt.trim() && Number.isFinite(refundValue) && !(Number.isFinite(value) && refundValue >= value)
     ? Math.max(0, refundValue) : undefined;
@@ -141,6 +144,7 @@ export function MovementForm({ initial, onClose }: { initial?: MovementDraft; on
   const save = () => {
     if (!Number.isFinite(value) || value <= 0) return setError("Inserisci un importo maggiore di zero");
     if (!categoryId) return setError('Scegli una categoria');
+    if (excl && countedValue > value) return setError("La parte che conta nelle statistiche supera l'importo");
     const now = Date.now();
     const id = initial?.id ?? uid();
     // confermando un movimento importato con una descrizione nuova, il nome originale va all'inizio delle note
@@ -157,7 +161,8 @@ export function MovementForm({ initial, onClose }: { initial?: MovementDraft; on
       refundExpected: kind === 'entrata' && linkRefunds ? refundTarget : undefined,
       compFrom: comp && !excl ? compFrom + '-01' : undefined,
       compTo: comp && !excl ? endOfMonth(compTo + '-01') : undefined,
-      planned: planned && !excl, extraordinary: (extraordinary && !excl) || undefined, recurrenceId: initial?.recurrenceId, occurrence: initial?.occurrence,
+      planned: planned && !excl, extraordinary: (extraordinary && !excl) || undefined,
+      countedAmount: excl && countedValue > 0 ? countedValue : undefined, recurrenceId: initial?.recurrenceId, occurrence: initial?.occurrence,
       notes: (renamed ? withOldName(initial?.description, notes.trim()) : notes.trim()) || undefined, demo: initial?.demo, createdAt: initial?.createdAt ?? now, updatedAt: now
     };
     // giroconto con l'altro conto: il gemello ha tipo e categoria opposti, stessi importo, data, ora, descrizione e note
@@ -325,6 +330,18 @@ export function MovementForm({ initial, onClose }: { initial?: MovementDraft; on
       <Field label="Ripartizione" hint={cat && cat.split.value !== 100 ? `Predefinita per ${cat.name}` : undefined}>
         <SplitPicker split={split} onChange={(s) => { setSplit(s); setSplitTouched(true); }} amount={value} kind={kind} />
       </Field>
+
+      {excl && (
+        <Field label="Parte che conta nelle statistiche"
+          hint={countedValue > 0 && Number.isFinite(value)
+            ? `Escluso ${money(Math.max(0, value - countedValue))} · conta ${money(Math.min(countedValue, value))}`
+            : 'Vuoto: il totale è escluso dalle statistiche'}>
+          <div className="refund-amount">
+            <AmountInput value={counted} onChange={setCounted} placeholder="Niente" />
+            {counted && <button type="button" className="btn small ghost" onClick={() => setCounted('')}>Niente</button>}
+          </div>
+        </Field>
+      )}
 
       <div className="toggles">
         {kind === 'uscita' && (

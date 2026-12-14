@@ -131,9 +131,9 @@ export function Movements({ onEdit }: { onEdit: (m: Movement) => void }) {
             {ms.map((m) => {
               const c = ctx.cats.get(m.categoryId);
               const acc = accounts.get(m.accountId);
-              // esclusi dalle statistiche (giroconti…): la tua quota è zero. "su X" quando la quota non è l'importo intero
+              // esclusi dalle statistiche (giroconti…): conta solo l'eventuale parte non esclusa. "su X" quando la quota non è l'importo intero
               const excluded = !!c?.excluded;
-              const mine = excluded ? 0 : m.refund !== 'none' ? myShare(m.amount, m.split) : effectiveMine(m, ctx);
+              const mine = !excluded && m.refund !== 'none' ? myShare(m.amount, m.split) : effectiveMine(m, ctx);
               const shared = !(m.split.mode === 'pct' && m.split.value === 100);
               const partial = m.refund !== 'none' && refundOf(m) < m.amount;
               return (
