@@ -8,6 +8,9 @@ import { addMonths, dayHeader, endOfMonth, monthLabel, startOfMonth, todayISO } 
 import { money } from '../lib/format';
 import { VIRTUAL_PREFIX, effectiveMine, makeCtx, myShare, refundOf, upcomingMovements } from '../lib/stats';
 
+/** Prevista: segnata come tale, oppure con data futura (non ancora avvenuta, come per i saldi). */
+const isPlanned = (m: Movement) => !!m.planned || m.date > todayISO();
+
 type KindFilter = 'tutti' | 'uscita' | 'entrata' | 'previsti' | 'rimborsi' | 'confermare' | 'straordinari';
 
 export function Movements({ onEdit }: { onEdit: (m: Movement) => void }) {
@@ -29,7 +32,7 @@ export function Movements({ onEdit }: { onEdit: (m: Movement) => void }) {
     return [...state.movements, ...upcoming]
       .filter((m) => !m.deleted)
       .filter((m) => !month || (m.date >= month && m.date <= endOfMonth(month)))
-      .filter((m) => kf === 'tutti' || (kf === 'previsti' ? m.planned : kf === 'rimborsi' ? m.refund !== 'none' : kf === 'confermare' ? !!m.toConfirm : kf === 'straordinari' ? !!m.extraordinary : m.kind === kf))
+      .filter((m) => kf === 'tutti' || (kf === 'previsti' ? isPlanned(m) : kf === 'rimborsi' ? m.refund !== 'none' : kf === 'confermare' ? !!m.toConfirm : kf === 'straordinari' ? !!m.extraordinary : m.kind === kf))
       .filter((m) => !cat || m.categoryId === cat)
       .filter((m) => acc ? m.accountId === acc.id : !s || m.description.toLowerCase().includes(s) || ctx.cats.get(m.categoryId)?.name.toLowerCase().includes(s) || m.notes?.toLowerCase().includes(s))
       .sort((a, b) => b.date.localeCompare(a.date) || (b.time ?? '').localeCompare(a.time ?? '') || b.createdAt - a.createdAt);
@@ -39,7 +42,7 @@ export function Movements({ onEdit }: { onEdit: (m: Movement) => void }) {
     let inc = 0, out = 0, pInc = 0, pOut = 0;
     for (const m of list) {
       const v = effectiveMine(m, ctx);
-      if (m.planned) { if (m.kind === 'entrata') pInc += v; else pOut += v; continue; }
+      if (isPlanned(m)) { if (m.kind === 'entrata') pInc += v; else pOut += v; continue; }
       if (m.kind === 'entrata') inc += v; else out += v;
     }
     return { inc, out, pInc, pOut };
@@ -119,7 +122,7 @@ export function Movements({ onEdit }: { onEdit: (m: Movement) => void }) {
               const shared = !(m.split.mode === 'pct' && m.split.value === 100);
               const partial = m.refund !== 'none' && refundOf(m) < m.amount;
               return (
-                <button key={m.id} className={`row ${m.planned ? 'planned' : ''}`} onClick={() => open(m)}>
+                <button key={m.id} className={`row ${isPlanned(m) ? 'planned' : ''}`} onClick={() => open(m)}>
                   <Badge icon={c?.icon ?? 'CircleHelp'} color={c?.color ?? '#64748b'} />
                   <span className="row-main">
                     <span className="row-title">{m.description || c?.name}</span>
@@ -129,10 +132,10 @@ export function Movements({ onEdit }: { onEdit: (m: Movement) => void }) {
                       {acc && <span className="dot-sep"><Icon name={acc.icon} size={12} /> {acc.name}</span>}
                     </span>
                     <span className="row-tags">
+                      {isPlanned(m) && <span className="tag tag-planned"><Clock size={12} /> Prevista</span>}
                       <SplitBadge split={m.split} />
                       {m.refund === 'pending' && <span className="tag tag-refund"><Briefcase size={12} /> Da rimborsare{partial ? ` ${money(refundOf(m))}` : ''}</span>}
                       {m.refund === 'reimbursed' && <span className="tag tag-ok"><Briefcase size={12} /> Rimborsata{partial ? ` ${money(refundOf(m))}` : ''}</span>}
-                      {m.planned && <span className="tag tag-planned"><Clock size={12} /> Prevista</span>}
                       {m.toConfirm && <span className="tag tag-refund"><ListChecks size={12} /> Da confermare</span>}
                       {m.extraordinary && <span className="tag"><Sparkle size={12} /> Straordinaria</span>}
                       {m.compFrom && <span className="tag"><CalendarRange size={12} /> Competenza</span>}
